@@ -75,17 +75,8 @@ static MinkaApp* minka_app_alloc(void) {
     view_dispatcher_set_navigation_event_callback(dispatcher, minka_app_back_event);
     view_dispatcher_set_tick_event_callback(dispatcher, minka_app_tick_event, TICK_MS);
 
-    app->control_list = variable_item_list_alloc();
-    app->control_overlay = view_alloc();
-    view_set_context(app->control_overlay, app);
-    view_set_input_callback(app->control_overlay, minka_control_overlay_input);
-    app->control_stack = view_stack_alloc();
-    // The last view added gets input first
-    view_stack_add_view(app->control_stack, variable_item_list_get_view(app->control_list));
-    view_stack_add_view(app->control_stack, app->control_overlay);
-    view_dispatcher_add_view(
-        dispatcher, MinkaViewControl, view_stack_get_view(app->control_stack));
-
+    app->control_view = minka_control_view_alloc(app);
+    view_dispatcher_add_view(dispatcher, MinkaViewControl, app->control_view);
     app->submenu = submenu_alloc();
     view_dispatcher_add_view(dispatcher, MinkaViewSubmenu, submenu_get_view(app->submenu));
     app->list = variable_item_list_alloc();
@@ -103,9 +94,7 @@ static void minka_app_free(MinkaApp* app) {
     for(uint32_t view = 0; view < MinkaViewCount; view++) {
         view_dispatcher_remove_view(app->view_dispatcher, view);
     }
-    view_stack_free(app->control_stack); // before the views it holds
-    view_free(app->control_overlay);
-    variable_item_list_free(app->control_list);
+    view_free(app->control_view);
     submenu_free(app->submenu);
     variable_item_list_free(app->list);
     text_input_free(app->text_input);

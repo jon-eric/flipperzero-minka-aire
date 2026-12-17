@@ -12,7 +12,6 @@
 #include <gui/modules/variable_item_list.h>
 #include <gui/scene_manager.h>
 #include <gui/view_dispatcher.h>
-#include <gui/view_stack.h>
 #include <notification/notification_messages.h>
 
 typedef enum {
@@ -44,13 +43,10 @@ typedef struct {
     SceneManager* scene_manager;
     ViewDispatcher* view_dispatcher;
 
-    // Control scene: a list, with an invisible view on top that intercepts the OK button
-    ViewStack* control_stack;
-    VariableItemList* control_list;
-    View* control_overlay;
-    bool ok_held;
-    uint8_t light_index;
-    uint8_t fan_index;
+    // Control scene
+    View* control_view;
+    bool ok_held; // on the light or fan row
+    MinkaCommand pressed_command;
 
     // Room scenes
     Submenu* submenu;
@@ -64,8 +60,8 @@ typedef struct {
 /** Write rooms to the SD card if they have changed. */
 void minka_app_save_rooms(MinkaApp* app);
 
-/** Input callback for control_overlay. */
-bool minka_control_overlay_input(InputEvent* event, void* context);
+/** The main screen. Uses app->rooms. */
+View* minka_control_view_alloc(MinkaApp* app);
 
 void minka_scene_control_on_enter(void* context);
 bool minka_scene_control_on_event(void* context, SceneManagerEvent event);

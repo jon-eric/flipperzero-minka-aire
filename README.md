@@ -18,16 +18,16 @@ regions, including the US. The app respects that and shows a message instead of 
 ## Using it
 
 ```
-Room      < Dining >
-Light      < Lower >
-Fan         < Med. >
+Light   <   Lower    >
+Fan     <   Medium   >
+Room    <   Dining   >
 ```
 
 Up and down pick a row, left and right change its value, and OK acts on it:
 
-- **Room:** add, rename, or delete rooms, and set their addresses.
 - **Light:** tap to toggle, hold to dim or brighten.
 - **Fan:** set the fan to the speed shown.
+- **Room:** add, rename, or delete rooms, and set their addresses.
 
 Changing a value never transmits. The fan doesn't report back, so the screen shows what you have
 picked, not what the fan is doing.

@@ -1,9 +1,12 @@
 #include "minka_aire.h"
 
+#include <gui/elements.h>
+
 typedef enum {
-    RowRoom,
     RowLight,
     RowFan,
+    RowRoom,
+    RowCount,
 } Row;
 
 typedef enum {
@@ -18,105 +21,184 @@ typedef struct {
 } Option;
 
 static const Option lights[] = {
-    {"Upper", MinkaCommandUpperLight},
     {"Lower", MinkaCommandLowerLight},
+    {"Upper", MinkaCommandUpperLight},
 };
 
 static const Option fans[] = {
     {"Off", MinkaCommandFanOff},
     {"Low", MinkaCommandFanLow},
-    {"Med.", MinkaCommandFanMedium},
+    {"Medium", MinkaCommandFanMedium},
     {"High", MinkaCommandFanHigh},
 };
 
-// VariableItemList only reports completed clicks, but holding OK has to transmit for as
-// long as it is held. This view sits on top of the list, and turns OK on the light and fan
-// rows into press and release events. Everything else falls through to the list.
-bool minka_control_overlay_input(InputEvent* event, void* context) {
-    MinkaApp* app = context;
-    if(event->key != InputKeyOk) return false;
+typedef struct {
+    MinkaRooms* rooms;
+    uint8_t row;
+    uint8_t light;
+    uint8_t fan;
+} ControlModel;
+
+// ---- View ----
+//
+// Looks like the firmware's VariableItemList, which can't be used because it has a narrow
+// fixed width for values, doesn't wrap around, and doesn't report how long OK is held.
+
+#define ROW_HEIGHT    16
+#define ROW_WIDTH     128
+#define LABEL_X       6
+#define LEFT_ARROW_X  36
+#define RIGHT_ARROW_X 121
+#define VALUE_CENTER  ((LEFT_ARROW_X + RIGHT_ARROW_X) / 2 + 2)
+#define VALUE_WIDTH   (RIGHT_ARROW_X - LEFT_ARROW_X - 8)
+
+static void control_draw_row(
+    Canvas* canvas,
+    uint8_t row,
+    bool selected,
+    const char* label,
+    const char* value,
+    bool arrows) {
+    int32_t top = row * ROW_HEIGHT;
+    int32_t baseline = top + ROW_HEIGHT - 4;
+
+    canvas_set_color(canvas, ColorBlack);
+    if(selected) {
+        elements_slightly_rounded_box(canvas, 0, top + 1, ROW_WIDTH, ROW_HEIGHT - 2);
+        canvas_set_color(canvas, ColorWhite);
+    }
+
+    canvas_draw_str(canvas, LABEL_X, baseline, label);
+    if(arrows) {
+        canvas_draw_str(canvas, LEFT_ARROW_X, baseline, "<");
+        canvas_draw_str(canvas, RIGHT_ARROW_X, baseline, ">");
+    }
+
+    FuriString* text = furi_string_alloc_set_str(value);
+    elements_string_fit_width(canvas, text, VALUE_WIDTH);
+    canvas_draw_str_aligned(
+        canvas, VALUE_CENTER, baseline, AlignCenter, AlignBottom, furi_string_get_cstr(text));
+    furi_string_free(text);
+}
+
+static void control_draw(Canvas* canvas, void* _model) {
+    const ControlModel* model = _model;
+    const MinkaRooms* rooms = model->rooms;
+    uint8_t row = model->row;
+
+    canvas_clear(canvas);
+    canvas_set_font(canvas, FontSecondary);
+    control_draw_row(canvas, RowLight, row == RowLight, "Light", lights[model->light].name, true);
+    control_draw_row(canvas, RowFan, row == RowFan, "Fan", fans[model->fan].name, true);
+    control_draw_row(
+        canvas,
+        RowRoom,
+        row == RowRoom,
+        "Room",
+        rooms->items[rooms->selected].name,
+        rooms->count > 1);
+}
+
+static uint8_t control_step(uint8_t index, int8_t step, uint8_t count) {
+    return (index + count + step) % count;
+}
+
+static void control_change_value(MinkaApp* app, ControlModel* model, int8_t step) {
+    switch(model->row) {
+    case RowLight:
+        model->light = control_step(model->light, step, COUNT_OF(lights));
+        break;
+    case RowFan:
+        model->fan = control_step(model->fan, step, COUNT_OF(fans));
+        break;
+    case RowRoom:
+        if(model->rooms->count > 1) {
+            model->rooms->selected =
+                control_step(model->rooms->selected, step, model->rooms->count);
+            app->rooms_changed = true;
+        }
+        break;
+    }
+}
+
+static void control_input_ok(MinkaApp* app, const InputEvent* event) {
+    uint8_t row;
+    MinkaCommand command;
+    with_view_model(
+        app->control_view,
+        ControlModel * model,
+        {
+            row = model->row;
+            command = row == RowLight ? lights[model->light].command : fans[model->fan].command;
+        },
+        false);
 
     // The row can change while OK is held, so the press decides who gets the rest of it
     if(event->type == InputTypePress) {
-        app->ok_held = variable_item_list_get_selected_item_index(app->control_list) != RowRoom;
+        app->ok_held = row != RowRoom;
+        app->pressed_command = command;
     }
-    if(!app->ok_held) return false;
 
-    if(event->type == InputTypePress) {
-        view_dispatcher_send_custom_event(app->view_dispatcher, ControlEventPress);
-    } else if(event->type == InputTypeRelease) {
-        app->ok_held = false;
-        view_dispatcher_send_custom_event(app->view_dispatcher, ControlEventRelease);
-    }
-    return true;
-}
-
-static void control_list_enter(void* context, uint32_t index) {
-    MinkaApp* app = context;
-    if(index == RowRoom) {
+    if(app->ok_held) {
+        if(event->type == InputTypePress) {
+            view_dispatcher_send_custom_event(app->view_dispatcher, ControlEventPress);
+        } else if(event->type == InputTypeRelease) {
+            app->ok_held = false;
+            view_dispatcher_send_custom_event(app->view_dispatcher, ControlEventRelease);
+        }
+    } else if(event->type == InputTypeShort && row == RowRoom) {
         view_dispatcher_send_custom_event(app->view_dispatcher, ControlEventManageRooms);
     }
 }
 
-static void control_room_changed(VariableItem* item) {
-    MinkaApp* app = variable_item_get_context(item);
-    uint8_t index = variable_item_get_current_value_index(item);
-    if(index != app->rooms.selected) {
-        app->rooms.selected = index;
-        app->rooms_changed = true;
+static bool control_input(InputEvent* event, void* context) {
+    MinkaApp* app = context;
+    if(event->key == InputKeyBack) return false;
+    if(event->key == InputKeyOk) {
+        control_input_ok(app, event);
+        return true;
     }
-    variable_item_set_current_value_text(item, app->rooms.items[index].name);
+    if(event->type != InputTypeShort && event->type != InputTypeRepeat) return true;
+
+    with_view_model(
+        app->control_view,
+        ControlModel * model,
+        {
+            if(event->key == InputKeyUp) {
+                model->row = control_step(model->row, -1, RowCount);
+            } else if(event->key == InputKeyDown) {
+                model->row = control_step(model->row, 1, RowCount);
+            } else if(event->key == InputKeyLeft) {
+                control_change_value(app, model, -1);
+            } else if(event->key == InputKeyRight) {
+                control_change_value(app, model, 1);
+            }
+        },
+        true);
+    return true;
 }
 
-static void control_light_changed(VariableItem* item) {
-    MinkaApp* app = variable_item_get_context(item);
-    app->light_index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, lights[app->light_index].name);
+View* minka_control_view_alloc(MinkaApp* app) {
+    View* view = view_alloc();
+    view_allocate_model(view, ViewModelTypeLocking, sizeof(ControlModel));
+    with_view_model(view, ControlModel * model, { model->rooms = &app->rooms; }, false);
+    view_set_context(view, app);
+    view_set_draw_callback(view, control_draw);
+    view_set_input_callback(view, control_input);
+    return view;
 }
 
-static void control_fan_changed(VariableItem* item) {
-    MinkaApp* app = variable_item_get_context(item);
-    app->fan_index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, fans[app->fan_index].name);
-}
-
-static void control_add_row(
-    MinkaApp* app,
-    const char* label,
-    uint8_t count,
-    uint8_t selected,
-    VariableItemChangeCallback changed) {
-    VariableItem* item = variable_item_list_add(app->control_list, label, count, changed, app);
-    variable_item_set_current_value_index(item, selected);
-    changed(item); // sets the text
-}
+// ---- Scene ----
 
 void minka_scene_control_on_enter(void* context) {
     MinkaApp* app = context;
     minka_app_save_rooms(app); // may be coming back from editing them
-
-    // Order must match Row
-    control_add_row(app, "Room", app->rooms.count, app->rooms.selected, control_room_changed);
-    control_add_row(app, "Light", COUNT_OF(lights), app->light_index, control_light_changed);
-    control_add_row(app, "Fan", COUNT_OF(fans), app->fan_index, control_fan_changed);
-    variable_item_list_set_enter_callback(app->control_list, control_list_enter, app);
     view_dispatcher_switch_to_view(app->view_dispatcher, MinkaViewControl);
 }
 
 static void control_press(MinkaApp* app) {
-    MinkaCommand command;
-    switch(variable_item_list_get_selected_item_index(app->control_list)) {
-    case RowLight:
-        command = lights[app->light_index].command;
-        break;
-    case RowFan:
-        command = fans[app->fan_index].command;
-        break;
-    default:
-        return;
-    }
-
-    if(minka_radio_press(app->radio, app->rooms.items[app->rooms.selected].address, command)) {
+    uint8_t address = app->rooms.items[app->rooms.selected].address;
+    if(minka_radio_press(app->radio, address, app->pressed_command)) {
         notification_message(app->notifications, &sequence_blink_start_magenta);
         return;
     }
@@ -162,5 +244,4 @@ void minka_scene_control_on_exit(void* context) {
     MinkaApp* app = context;
     app->ok_held = false;
     control_release(app);
-    variable_item_list_reset(app->control_list);
 }
