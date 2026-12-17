@@ -5,21 +5,29 @@ Frame: short HIGH sync, then 12 bits MSB first. Each bit is LOW then HIGH:
     0 = short LOW, long HIGH        1 = long LOW, short HIGH
 followed by a long LOW gap (36 time units).
 
-Usage: decode_sub.py [--timing] FILE.sub [FILE.sub ...]
+Usage: decode_sub.py [--timing] [--remote red|green] FILE.sub [FILE.sub ...]
 """
 import argparse
 import re
 import statistics
 from collections import defaultdict
 
-COMMANDS = {
-    0x36: "upper light",
+RED = {
     0x3E: "lower light",
+    0x36: "upper light",
     0x3D: "fan off",
     0x37: "fan low",
     0x2F: "fan medium",
     0x1F: "fan high",
     0x3F: "(released)",
+}
+GREEN = {
+    0x6: "lower light",
+    0xA: "upper light",
+    0x5: "fan off",
+    0xD: "fan low",
+    0xB: "fan medium",
+    0x7: "fan high",
 }
 BITS = 12
 SPLIT = 500  # us, boundary between a short and a long pulse
@@ -68,21 +76,34 @@ def frames(raw):
             i += 1
 
 
-def describe(key):
-    addr, cmd = key >> 6, key & 0x3F
-    return f"{key:03X} addr={addr:06b} cmd={cmd:06b} {COMMANDS.get(cmd, '???')}"
+def describe(key, green):
+    """The same key can mean different things to the two kinds of remote."""
+    if green:
+        address, button = ~(key >> 4) & 0xFF, GREEN.get(key & 0xF, "???")
+    else:
+        address, button = key >> 6, RED.get(key & 0x3F, "???")
+    return f"{key:03X}  address {address:02X}  {button}"
+
+
+def is_green(path):
+    """Red remotes are at 303.875 MHz, and green ones at 304.25 MHz."""
+    with open(path, encoding="ascii") as f:
+        return any(int(m[1]) > 304062500 for m in re.finditer(r"^Frequency: (\d+)", f.read(), re.M))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--timing", action="store_true", help="print pulse statistics")
+    ap.add_argument("--remote", choices=["red", "green"], help="default: guess from the frequency")
     ap.add_argument("files", nargs="+")
     args = ap.parse_args()
     stats = defaultdict(list)
     for path in args.files:
         raw = load(path)
+        green = args.remote == "green" if args.remote else is_green(path)
         fs = list(frames(raw))
-        print(f"\n{path}: {sum(map(abs, raw)) / 1e6:.1f} s, {len(fs)} clean frames")
+        print(f"\n{path}: {sum(map(abs, raw)) / 1e6:.1f} s, {len(fs)} clean frames, "
+              f"read as a {'green' if green else 'red'} remote")
         run, prev_t = None, None
         for t, key, w, gap in fs:
             stats["sync"].append(w[0])
@@ -104,7 +125,7 @@ def main():
             else:
                 if run:
                     print(run)
-                run = Run(t, key)
+                run = Run(t, key, green)
             prev_t = t
         if run:
             print(run)
@@ -117,11 +138,11 @@ def main():
 
 
 class Run:
-    def __init__(self, t, key):
-        self.t, self.key, self.n = t, key, 1
+    def __init__(self, t, key, green):
+        self.t, self.key, self.green, self.n = t, key, green, 1
 
     def __str__(self):
-        return f"      {self.t / 1e6:7.3f} s  x{self.n:<3} {describe(self.key)}"
+        return f"      {self.t / 1e6:7.3f} s  x{self.n:<3} {describe(self.key, self.green)}"
 
 
 if __name__ == "__main__":

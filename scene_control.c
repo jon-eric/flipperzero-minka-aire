@@ -17,19 +17,19 @@ typedef enum {
 
 typedef struct {
     const char* name;
-    MinkaCommand command;
+    MinkaButton button;
 } Option;
 
 static const Option lights[] = {
-    {"Lower", MinkaCommandLowerLight},
-    {"Upper", MinkaCommandUpperLight},
+    {"Lower", MinkaButtonLowerLight},
+    {"Upper", MinkaButtonUpperLight},
 };
 
 static const Option fans[] = {
-    {"Off", MinkaCommandFanOff},
-    {"Low", MinkaCommandFanLow},
-    {"Medium", MinkaCommandFanMedium},
-    {"High", MinkaCommandFanHigh},
+    {"Off", MinkaButtonFanOff},
+    {"Low", MinkaButtonFanLow},
+    {"Medium", MinkaButtonFanMedium},
+    {"High", MinkaButtonFanHigh},
 };
 
 typedef struct {
@@ -123,20 +123,20 @@ static void control_change_value(MinkaApp* app, ControlModel* model, int8_t step
 
 static void control_input_ok(MinkaApp* app, const InputEvent* event) {
     uint8_t row;
-    MinkaCommand command;
+    MinkaButton button;
     with_view_model(
         app->control_view,
         ControlModel * model,
         {
             row = model->row;
-            command = row == RowLight ? lights[model->light].command : fans[model->fan].command;
+            button = row == RowLight ? lights[model->light].button : fans[model->fan].button;
         },
         false);
 
     // The row can change while OK is held, so the press decides who gets the rest of it
     if(event->type == InputTypePress) {
         app->ok_held = row != RowRoom;
-        app->pressed_command = command;
+        app->pressed_button = button;
     }
 
     if(app->ok_held) {
@@ -197,24 +197,22 @@ void minka_scene_control_on_enter(void* context) {
 }
 
 static void control_press(MinkaApp* app) {
-    uint8_t address = app->rooms.items[app->rooms.selected].address;
-    if(minka_radio_press(app->radio, address, app->pressed_command)) {
+    const MinkaRoom* room = &app->rooms.items[app->rooms.selected];
+    if(minka_radio_press(app->radio, room->remote, room->address, app->pressed_button)) {
         notification_message(app->notifications, &sequence_blink_start_magenta);
         return;
     }
 
+    uint32_t khz = minka_remotes[room->remote].frequency / 1000;
+    FuriString* text = furi_string_alloc_printf(
+        "This firmware doesn't allow\n%lu.%03lu MHz in your region", khz / 1000, khz % 1000);
     DialogMessage* message = dialog_message_alloc();
     dialog_message_set_header(message, "Can't transmit", 64, 4, AlignCenter, AlignTop);
-    dialog_message_set_text(
-        message,
-        "This firmware doesn't allow\n303.875 MHz in your region",
-        64,
-        32,
-        AlignCenter,
-        AlignCenter);
+    dialog_message_set_text(message, furi_string_get_cstr(text), 64, 32, AlignCenter, AlignCenter);
     dialog_message_set_buttons(message, NULL, "OK", NULL);
     dialog_message_show(app->dialogs, message);
     dialog_message_free(message);
+    furi_string_free(text);
 }
 
 static void control_release(MinkaApp* app) {

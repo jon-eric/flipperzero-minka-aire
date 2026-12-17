@@ -1,14 +1,16 @@
 /** The user's list of rooms, stored on the SD card. */
 #pragma once
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "minka_protocol.h"
 
 #define MINKA_ROOMS_MAX      16
 #define MINKA_ROOM_NAME_SIZE 17 // including terminator
 
+#define MINKA_DEFAULT_ADDRESS 0x01 // valid for both kinds of remote
+
 typedef struct {
     char name[MINKA_ROOM_NAME_SIZE];
+    MinkaRemote remote;
     uint8_t address;
 } MinkaRoom;
 

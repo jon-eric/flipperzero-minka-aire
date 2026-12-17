@@ -1,19 +1,21 @@
 # Minka-Aire remote for Flipper Zero
 
-Controls older Minka-Aire ceiling fans and their lights from a Flipper Zero. It generates the
-remote's signals itself, so there is nothing to record first.
+Controls Minka-Aire ceiling fans and their lights from a Flipper Zero.
 
-Tested with WC210 remotes and their fans, on Unleashed firmware 0.97.
+## Supported remotes
 
-## Supported fans
+|                     | Red LED                  | Green LED                                  |
+| ------------------- | ------------------------ | ------------------------------------------ |
+| Wall control        | WC210                    | WCS213                                     |
+| Matching handheld   | RC210                    | RCS213                                     |
+| Often sold as       | "32 bit"                 | "256 bit"                                  |
+| Frequency           | 303.875 MHz              | 304.25 MHz                                 |
 
-| Remote                                             | Supported |
-| -------------------------------------------------- | --------- |
-| WC210: red LED, "32-bit", 16 DIP switch settings   | Yes       |
-| WCS212, WCS213: green LED, "256-bit"               | No        |
+Some remotes also have a reverse button, which the app doesn't support.
 
-The remote transmits at 303.875 MHz. Stock Flipper firmware blocks transmitting there in some
-regions, including the US. The app respects that and shows a message instead of transmitting.
+**Firmware:** tested on Unleashed 0.97. Stock firmware only transmits on frequencies allowed in your
+region. In the US and Canada, that rules out red LED remotes, but not green ones. The app respects
+this, and shows a message instead of transmitting.
 
 ## Using it
 
@@ -27,18 +29,31 @@ Up and down pick a row, left and right change its value, and OK acts on it:
 
 - **Light:** tap to toggle, hold to dim or brighten.
 - **Fan:** set the fan to the speed shown.
-- **Room:** add, rename, or delete rooms, and set their addresses.
+- **Room:** add, rename, or delete rooms, and set up their remotes.
 
 Changing a value never transmits. The fan doesn't report back, so the screen shows what you have
 picked, not what the fan is doing.
 
-### Setting a room's address
-
-Each fan has an address, set by the DIP switches in its remote. Open the room, choose **Learn from
-remote**, and hold any button on the original remote close to the Flipper. Without the remote, you
-can step through the 64 possible addresses by hand.
-
 Rooms are saved on the SD card in `apps_data/minka_aire_remote/rooms.conf`.
+
+### Setting up a room's remote
+
+With a remote that works properly with the fan, open the room, choose **Learn from remote**, and
+hold the remote's stop (fan off) button close to the Flipper. This sets the two things below.
+Other buttons are ignored, because their signals can be ambiguous.
+
+Without one, set them by hand:
+
+- **Remote LED:** the kind of remote that the fan was made for.
+- **Address:** has to match the fan.
+  - Red LED: step through the 32 addresses, trying each one, until the fan responds.
+  - Green LED: the remote's eight switches as a hexadecimal number, with 1 for on. For example, only
+    switches 7 and 8 on is `00000011`, or `03`. The switches are behind the faceplate, so turn off
+    the breaker first.
+
+Fans for green LED remotes can also learn a new address. According to the WCS213 manual, you turn
+the fan's power off and on, then hold stop for 3 seconds within a minute, before pressing anything
+else. The light blinks twice to confirm. Fan off in the app should do the same.
 
 ## Building
 
@@ -66,39 +81,43 @@ waveforms. `tools/decode_sub.py` prints the button presses in a recording.
 
 ## Protocol
 
-303.875 MHz, OOK. The frame layout is the same as a Holtek HT12E encoder's: a short high sync
-pulse, then 12 bits, most significant first.
+On-off keying, with the same frame layout as a Holtek HT12E encoder: a short high sync pulse, then
+12 bits, most significant first.
 
-| Part             | Low    | High   |
-| ---------------- | ------ | ------ |
-| Sync             |        | 336 µs |
-| `0`              | 336 µs | 672 µs |
-| `1`              | 672 µs | 336 µs |
-| Gap after frame  | 11.8 ms |       |
+| Part            | Low     | High   |
+| --------------- | ------- | ------ |
+| Sync            |         | 336 µs |
+| `0`             | 336 µs  | 672 µs |
+| `1`             | 672 µs  | 336 µs |
+| Gap after frame | 11.8 ms |        |
 
-The first 6 bits are the address. Every one seen so far starts with `0` and ends with `1`, which
-suggests that the four bits in between are the DIP switches.
+The frame repeats for as long as a button is held. The two kinds of remote divide up the 12 bits
+differently:
 
-The last 6 bits are the buttons, where `0` means pressed:
+|               | Red LED             | Green LED         |
+| ------------- | ------------------- | ----------------- |
+| Address       | First 6 bits        | First 8 bits      |
+| Lower light   | `111110`            | `0110`            |
+| Upper light   | `110110`            | `1010`            |
+| Fan off       | `111101`            | `0101`            |
+| Fan low       | `110111`            | `1101`            |
+| Fan medium    | `101111`            | `1011`            |
+| Fan high      | `011111`            | `0111`            |
+| After release | `111111`, 2-4 times | Nothing           |
+| Short tap     | 5-9 frames          | 10 frames or more |
 
-| Button      | Bits     |
-| ----------- | -------- |
-| Upper light | `110110` |
-| Lower light | `111110` |
-| Fan off     | `111101` |
-| Fan low     | `110111` |
-| Fan medium  | `101111` |
-| Fan high    | `011111` |
-| Released    | `111111` |
+**Red LED:** every address seen so far starts with `0`, so the app only offers those 32, but it can
+learn any. The WC210 has four switches, on the side of the part inside the wall, and the fan's
+receiver has four to match. How they map to the address isn't known yet.
 
-The remote repeats the button's frame for as long as it is held, then usually sends 2 to 4 released
-frames. A quick tap is 5 to 9 button frames.
+In the buttons, `0` means pressed. The upper light pulls two lines low, and one of them is fan low.
+If they don't release together, a real remote can send a stray fan low frame. The app never sends
+it. [Someone else's remote](https://community.home-assistant.io/t/esphome-cc1101-success-with-minkaaire-ceiling-fan-303-875-mhz/1012700)
+uses the same codes, and `111011` for reverse.
 
-Upper light pulls two lines low, and one of them is fan low. If the two lines don't release
-together, a real remote can send a stray fan low frame. The app never sends it.
-
-Flipper's Sub-GHz app decodes these frames as 12-bit CAME. Check the key before saving one: if it
-ends in `3F`, `7F`, `BF`, or `FF`, it is the released frame, and sending it does nothing.
+**Green LED:** the address is the eight switches in order, with `0` for on. The codes agree with
+[labrfcat](https://github.com/idatum/labrfcat) and
+[minka_control](https://github.com/netik/minka_control), which worked them out from a TR110A remote.
 
 ## License
 

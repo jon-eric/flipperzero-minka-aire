@@ -30,6 +30,7 @@ bool minka_scene_rooms_on_event(void* context, SceneManagerEvent event) {
         app->rooms_changed = true;
     }
     app->edit_index = event.event;
+    memset(app->edit_addresses, MINKA_DEFAULT_ADDRESS, sizeof(app->edit_addresses));
     scene_manager_set_scene_state(app->scene_manager, MinkaSceneRooms, event.event);
     scene_manager_set_scene_state(app->scene_manager, MinkaSceneRoomEdit, 0);
     scene_manager_next_scene(app->scene_manager, MinkaSceneRoomEdit);
@@ -45,25 +46,47 @@ void minka_scene_rooms_on_exit(void* context) {
 
 typedef enum {
     EditRowName,
+    EditRowRemote,
     EditRowAddress,
     EditRowLearn,
     EditRowDelete,
+    EditEventRemoteChanged, // not a row, but shares their events
 } EditRow;
 
 static MinkaRoom* edited_room(MinkaApp* app) {
     return &app->rooms.items[app->edit_index];
 }
 
+// VariableItemList can't count to 256 or wrap around. So the address row always sits on the
+// middle one of three values, and steps the address whenever it gets moved off it.
+#define STEPPER_VALUES 3
+#define STEPPER_MIDDLE 1
+
 static void edit_address_changed(VariableItem* item) {
     MinkaApp* app = variable_item_get_context(item);
-    uint8_t address = variable_item_get_current_value_index(item);
-    if(address != edited_room(app)->address) {
-        edited_room(app)->address = address;
+    MinkaRoom* room = edited_room(app);
+
+    int8_t step = variable_item_get_current_value_index(item) - STEPPER_MIDDLE;
+    variable_item_set_current_value_index(item, STEPPER_MIDDLE);
+    if(step) {
+        room->address = minka_address_step(room->remote, room->address, step);
         app->rooms_changed = true;
     }
+
     char text[4];
-    snprintf(text, sizeof(text), "%02X", address);
+    snprintf(text, sizeof(text), "%02X", room->address);
     variable_item_set_current_value_text(item, text);
+}
+
+static void edit_remote_changed(VariableItem* item) {
+    MinkaApp* app = variable_item_get_context(item);
+    MinkaRoom* room = edited_room(app);
+    app->edit_addresses[room->remote] = room->address;
+    room->remote = variable_item_get_current_value_index(item);
+    room->address = app->edit_addresses[room->remote];
+    app->rooms_changed = true;
+    variable_item_set_current_value_text(item, minka_remotes[room->remote].name);
+    view_dispatcher_send_custom_event(app->view_dispatcher, EditEventRemoteChanged);
 }
 
 static void edit_entered(void* context, uint32_t index) {
@@ -79,8 +102,11 @@ void minka_scene_room_edit_on_enter(void* context) {
     VariableItem* item = variable_item_list_add(app->list, "Name", 1, NULL, NULL);
     variable_item_set_current_value_text(item, room->name);
     item = variable_item_list_add(
-        app->list, "Address", MINKA_ADDRESS_COUNT, edit_address_changed, app);
-    variable_item_set_current_value_index(item, room->address);
+        app->list, "Remote LED", MinkaRemoteCount, edit_remote_changed, app);
+    variable_item_set_current_value_index(item, room->remote);
+    variable_item_set_current_value_text(item, minka_remotes[room->remote].name);
+    item = variable_item_list_add(app->list, "Address", STEPPER_VALUES, edit_address_changed, app);
+    variable_item_set_current_value_index(item, STEPPER_MIDDLE);
     edit_address_changed(item); // sets the text
     variable_item_list_add(app->list, "Learn from remote", 1, NULL, NULL);
     if(app->rooms.count > 1) {
@@ -106,6 +132,14 @@ static bool edit_confirm_delete(MinkaApp* app) {
 bool minka_scene_room_edit_on_event(void* context, SceneManagerEvent event) {
     MinkaApp* app = context;
     if(event.type != SceneManagerEventTypeCustom) return false;
+    if(event.event == EditEventRemoteChanged) {
+        // Rebuild the list, because the address changes too. This would scroll the list if the
+        // remote was any further down than the second row.
+        scene_manager_set_scene_state(app->scene_manager, MinkaSceneRoomEdit, EditRowRemote);
+        minka_scene_room_edit_on_exit(app);
+        minka_scene_room_edit_on_enter(app);
+        return true;
+    }
     scene_manager_set_scene_state(app->scene_manager, MinkaSceneRoomEdit, event.event);
     switch(event.event) {
     case EditRowName:
@@ -162,13 +196,18 @@ void minka_scene_room_name_on_exit(void* context) {
     text_input_reset(app->text_input);
 }
 
-// ---- Learn the address from a remote ----
+// ---- Learn the kind and address of a remote ----
 
 void minka_scene_room_learn_on_enter(void* context) {
     MinkaApp* app = context;
-    popup_set_header(app->popup, "Learn address", 64, 4, AlignCenter, AlignTop);
+    popup_set_header(app->popup, "Learn remote", 64, 4, AlignCenter, AlignTop);
     popup_set_text(
-        app->popup, "Hold any button on\nthe original remote", 64, 34, AlignCenter, AlignCenter);
+        app->popup,
+        "Hold the fan off button\non the original remote",
+        64,
+        34,
+        AlignCenter,
+        AlignCenter);
     view_dispatcher_switch_to_view(app->view_dispatcher, MinkaViewPopup);
     minka_radio_listen_start(app->radio);
     notification_message(app->notifications, &sequence_blink_start_cyan);
@@ -177,9 +216,8 @@ void minka_scene_room_learn_on_enter(void* context) {
 bool minka_scene_room_learn_on_event(void* context, SceneManagerEvent event) {
     MinkaApp* app = context;
     if(event.type != SceneManagerEventTypeTick) return false;
-    uint8_t address;
-    if(minka_radio_listen_result(app->radio, &address)) {
-        edited_room(app)->address = address;
+    MinkaRoom* room = edited_room(app);
+    if(minka_radio_listen_result(app->radio, &room->remote, &room->address)) {
         app->rooms_changed = true;
         scene_manager_previous_scene(app->scene_manager);
         notification_message(app->notifications, &sequence_success);

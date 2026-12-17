@@ -33,10 +33,83 @@ static bool receive(MinkaDecoder* decoder, const uint16_t* pulses, int skew, uin
 }
 
 static void test_keys(void) {
-    CHECK(minka_key(0x01, MinkaCommandLowerLight) == 0x07E, "lower light key");
-    CHECK(minka_key(0x3F, MinkaCommandUpperLight) == 0xFF6, "upper light key");
-    CHECK(minka_key_address(0xFF6) == 0x3F, "address of FF6");
-    CHECK(minka_key_is_known(0x07F) && !minka_key_is_known(0x040), "known commands");
+    static const struct {
+        MinkaRemote remote;
+        uint8_t address;
+        MinkaButton button;
+        uint16_t key;
+    } keys[] = {
+        {MinkaRemoteRed, 0x01, MinkaButtonLowerLight, 0x07E},
+        {MinkaRemoteRed, 0x3F, MinkaButtonUpperLight, 0xFF6},
+        {MinkaRemoteRed, 0x01, MinkaButtonFanOff, 0x07D},
+        {MinkaRemoteRed, 0x01, MinkaButtonFanLow, 0x077},
+        {MinkaRemoteRed, 0x01, MinkaButtonFanMedium, 0x06F},
+        {MinkaRemoteRed, 0x01, MinkaButtonFanHigh, 0x05F},
+        // Published by https://github.com/idatum/labrfcat
+        {MinkaRemoteGreen, 0x03, MinkaButtonLowerLight, 0xFC6},
+        {MinkaRemoteGreen, 0x03, MinkaButtonUpperLight, 0xFCA},
+        {MinkaRemoteGreen, 0x03, MinkaButtonFanOff, 0xFC5},
+        {MinkaRemoteGreen, 0x03, MinkaButtonFanLow, 0xFCD},
+        {MinkaRemoteGreen, 0x03, MinkaButtonFanMedium, 0xFCB},
+        {MinkaRemoteGreen, 0x03, MinkaButtonFanHigh, 0xFC7},
+        // Published by https://github.com/netik/minka_control
+        {MinkaRemoteGreen, 0x7F, MinkaButtonFanOff, 0x805},
+        {MinkaRemoteGreen, 0x7F, MinkaButtonFanLow, 0x80D},
+        {MinkaRemoteGreen, 0x7F, MinkaButtonFanMedium, 0x80B},
+        {MinkaRemoteGreen, 0x7F, MinkaButtonFanHigh, 0x807},
+    };
+    for(size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        uint16_t key = minka_key(keys[i].remote, keys[i].address, keys[i].button);
+        CHECK(key == keys[i].key, "key %zu is %03X, expected %03X", i, key, keys[i].key);
+    }
+    CHECK(minka_release_key(MinkaRemoteRed, 0x01) == 0x07F, "red release key");
+}
+
+static void test_identify(void) {
+    for(MinkaRemote remote = 0; remote < MinkaRemoteCount; remote++) {
+        for(int address = 0; address < (remote == MinkaRemoteRed ? 64 : 256); address++) {
+            for(MinkaButton button = 0; button < MinkaButtonCount; button++) {
+                MinkaRemote heard_remote = MinkaRemoteCount;
+                uint8_t heard_address = 0;
+                bool heard = minka_identify_fan_off(
+                    minka_key(remote, address, button), &heard_remote, &heard_address);
+                if(button == MinkaButtonFanOff) {
+                    CHECK(
+                        heard && heard_remote == remote && heard_address == address,
+                        "fan off of remote %d address %02X",
+                        remote,
+                        address);
+                } else if(remote == MinkaRemoteGreen && button == MinkaButtonFanLow) {
+                    // With the last two switches off, this is the same as a red fan off
+                    CHECK(heard == !(address & 3), "fan low of green address %02X", address);
+                } else {
+                    CHECK(!heard, "button %d of remote %d identified", button, remote);
+                }
+            }
+        }
+    }
+    MinkaRemote remote;
+    uint8_t address;
+    CHECK(
+        !minka_identify_fan_off(minka_release_key(MinkaRemoteRed, 1), &remote, &address),
+        "red release key identified");
+}
+
+static void test_address_step(void) {
+    static const int counts[] = {[MinkaRemoteRed] = 32, [MinkaRemoteGreen] = 256};
+    for(MinkaRemote remote = 0; remote < MinkaRemoteCount; remote++) {
+        uint8_t address = 0x01;
+        int count = 0;
+        do {
+            uint8_t next = minka_address_step(remote, address, 1);
+            CHECK(minka_address_step(remote, next, -1) == address, "step back to %02X", address);
+            address = next;
+            count++;
+        } while(address != 0x01 && count < 1000);
+        CHECK(count == counts[remote], "remote %d has %d addresses", remote, count);
+    }
+    CHECK(minka_address_step(MinkaRemoteRed, 0x00, -1) == 0x1F, "red wraps around");
+    CHECK(minka_address_step(MinkaRemoteRed, 0x30, 1) == 0x11, "red recovers from odd address");
 }
 
 static void test_waveform(void) {
@@ -120,7 +193,8 @@ static void check_recording(const char* path) {
 
             uint16_t ideal[MINKA_FRAME_PULSES];
             minka_encode(key, ideal);
-            for(int i = 0; i < MINKA_FRAME_PULSES; i++) {
+            // Not the sync pulse, which can run into noise before it
+            for(int i = 1; i < MINKA_FRAME_PULSES; i++) {
                 CHECK(
                     labs(labs(history[i]) - ideal[i]) < 120,
                     "key %03X pulse %d is %ld us, encoder makes %u",
@@ -145,6 +219,8 @@ static void check_recording(const char* path) {
 
 int main(int argc, char** argv) {
     test_keys();
+    test_identify();
+    test_address_step();
     test_waveform();
     test_round_trip();
     test_recovers_from_noise();

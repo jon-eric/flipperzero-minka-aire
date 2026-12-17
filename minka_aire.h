@@ -46,7 +46,7 @@ typedef struct {
     // Control scene
     View* control_view;
     bool ok_held; // on the light or fan row
-    MinkaCommand pressed_command;
+    MinkaButton pressed_button;
 
     // Room scenes
     Submenu* submenu;
@@ -54,6 +54,7 @@ typedef struct {
     TextInput* text_input;
     Popup* popup;
     uint8_t edit_index;
+    uint8_t edit_addresses[MinkaRemoteCount]; // so switching the remote and back keeps them
     char edit_name[MINKA_ROOM_NAME_SIZE];
 } MinkaApp;
 
