@@ -1,0 +1,12 @@
+# uFBT
+dist/
+.vscode/
+.clang-format
+.clangd
+.editorconfig
+.sconsign.dblite
+
+# Personal room configuration and recordings
+local/
+
+__pycache__/
