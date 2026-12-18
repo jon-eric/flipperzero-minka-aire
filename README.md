@@ -18,6 +18,7 @@ this, and shows a message instead of transmitting.
 ## Using it
 
 ```
+Minka-Aire Remote
 Light   <   Lower    >
 Fan     <   Medium   >
 Room    <   Dining   >

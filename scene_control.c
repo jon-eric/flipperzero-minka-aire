@@ -42,8 +42,11 @@ typedef struct {
 // ---- View ----
 //
 // Looks like the firmware's VariableItemList, which can't be used because it has a narrow
-// fixed width for values, doesn't wrap around, and doesn't report how long OK is held.
+// fixed width for values, doesn't wrap around, and doesn't report how long OK is held. The
+// title is drawn like a Submenu's header.
 
+#define TITLE         "Minka-Aire Remote"
+#define TITLE_HEIGHT  16
 #define ROW_HEIGHT    16
 #define ROW_WIDTH     128
 #define LABEL_X       6
@@ -59,7 +62,7 @@ static void control_draw_row(
     const char* label,
     const char* value,
     bool arrows) {
-    int32_t top = row * ROW_HEIGHT;
+    int32_t top = TITLE_HEIGHT + row * ROW_HEIGHT;
     int32_t baseline = top + ROW_HEIGHT - 4;
 
     canvas_set_color(canvas, ColorBlack);
@@ -87,6 +90,8 @@ static void control_draw(Canvas* canvas, void* _model) {
     uint8_t row = model->row;
 
     canvas_clear(canvas);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, 4, 11, TITLE);
     canvas_set_font(canvas, FontSecondary);
     control_draw_row(canvas, RowLight, row == RowLight, "Light", lights[model->light].name, true);
     control_draw_row(canvas, RowFan, row == RowFan, "Fan", fans[model->fan].name, true);
