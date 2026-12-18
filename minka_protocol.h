@@ -34,8 +34,8 @@ typedef enum {
 } MinkaButton;
 
 typedef enum {
-    MinkaRemoteRed, /**< WC210: red LED, "32 bit" */
-    MinkaRemoteGreen, /**< WCS213: green LED, "256 bit" */
+    MinkaRemoteRed, /**< WC210 and RC210: red LED, "32 bit" */
+    MinkaRemoteGreen, /**< WCS212, WCS213, RCS212 and RCS213: green LED, "256 bit" */
     MinkaRemoteCount,
 } MinkaRemote;
 

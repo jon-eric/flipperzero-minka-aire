@@ -49,8 +49,8 @@ Without one, set them by hand:
 - **Address:** has to match the fan.
   - Red LED: step through the 32 addresses, trying each one, until the fan responds.
   - Green LED: the remote's eight switches as a hexadecimal number, with 1 for on. For example, only
-    switches 7 and 8 on is `00000011`, or `03`. The switches are behind the faceplate, so turn off
-    the breaker first.
+    switches 7 and 8 on is `00000011`, or `03`. On a wall control, the switches are behind the
+    faceplate, so turn off the breaker first.
 
 Fans for green LED remotes can also learn a new address. According to the WCS213 manual, you turn
 the fan's power off and on, then hold stop for 3 seconds within a minute, before pressing anything
@@ -127,3 +127,5 @@ Reverse comes from a recording of an RCS212.
 ## License
 
 [MIT](LICENSE)
+
+This is an independent project, not affiliated with or endorsed by Minka Group.

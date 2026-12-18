@@ -8,6 +8,7 @@ App(
     requires=["gui", "storage", "dialogs", "notification"],
     fap_category="Sub-GHz",
     fap_icon="icon.png",
-    fap_version="0.1",
+    fap_version="1.0",
     fap_description="Remote control for Minka-Aire ceiling fans and lights",
+    fap_weburl="https://github.com/jon-eric/flipperzero-minka-aire",
 )

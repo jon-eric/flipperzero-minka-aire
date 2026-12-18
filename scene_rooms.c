@@ -212,7 +212,7 @@ void minka_scene_room_learn_on_enter(void* context) {
     popup_set_header(app->popup, "Learn remote", 64, 4, AlignCenter, AlignTop);
     popup_set_text(
         app->popup,
-        "Hold the fan off button\non the original remote",
+        "Hold the stop button\non the original remote",
         64,
         34,
         AlignCenter,
