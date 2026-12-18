@@ -50,6 +50,22 @@ static void minka_app_tick_event(void* context) {
     scene_manager_handle_tick_event(app->scene_manager);
 }
 
+bool minka_app_press(MinkaApp* app, const MinkaRoom* room, MinkaButton button) {
+    if(minka_radio_press(app->radio, room->remote, room->address, button)) return true;
+
+    uint32_t khz = minka_remotes[room->remote].frequency / 1000;
+    FuriString* text = furi_string_alloc_printf(
+        "This firmware doesn't allow\n%lu.%03lu MHz in your region", khz / 1000, khz % 1000);
+    DialogMessage* message = dialog_message_alloc();
+    dialog_message_set_header(message, "Can't transmit", 64, 4, AlignCenter, AlignTop);
+    dialog_message_set_text(message, furi_string_get_cstr(text), 64, 32, AlignCenter, AlignCenter);
+    dialog_message_set_buttons(message, NULL, "OK", NULL);
+    dialog_message_show(app->dialogs, message);
+    dialog_message_free(message);
+    furi_string_free(text);
+    return false;
+}
+
 void minka_app_save_rooms(MinkaApp* app) {
     if(!app->rooms_changed) return;
     app->rooms_changed = false;

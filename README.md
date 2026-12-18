@@ -6,12 +6,10 @@ Controls Minka-Aire ceiling fans and their lights from a Flipper Zero.
 
 |                     | Red LED                  | Green LED                                  |
 | ------------------- | ------------------------ | ------------------------------------------ |
-| Wall control        | WC210                    | WCS213                                     |
-| Matching handheld   | RC210                    | RCS213                                     |
+| Wall control        | WC210                    | WCS212, WCS213                             |
+| Matching handheld   | RC210                    | RCS212, RCS213                             |
 | Often sold as       | "32 bit"                 | "256 bit"                                  |
 | Frequency           | 303.875 MHz              | 304.25 MHz                                 |
-
-Some remotes also have a reverse button, which the app doesn't support.
 
 **Firmware:** tested on Unleashed 0.97. Stock firmware only transmits on frequencies allowed in your
 region. In the US and Canada, that rules out red LED remotes, but not green ones. The app respects
@@ -29,10 +27,13 @@ Up and down pick a row, left and right change its value, and OK acts on it:
 
 - **Light:** tap to toggle, hold to dim or brighten.
 - **Fan:** set the fan to the speed shown.
-- **Room:** add, rename, or delete rooms, and set up their remotes.
+- **Room:** add, rename, or delete rooms, set up their remotes, and reverse their fans.
 
 Changing a value never transmits. The fan doesn't report back, so the screen shows what you have
 picked, not what the fan is doing.
+
+To change which way a fan turns, open its room and choose **Reverse fan**. This only works if the
+fan's own remote has a reverse button.
 
 Rooms are saved on the SD card in `apps_data/minka_aire_remote/rooms.conf`.
 
@@ -103,8 +104,9 @@ differently:
 | Fan low       | `110111`            | `1101`            |
 | Fan medium    | `101111`            | `1011`            |
 | Fan high      | `011111`            | `0111`            |
+| Fan reverse   | `111011`            | `1110`            |
 | After release | `111111`, 2-4 times | Nothing           |
-| Short tap     | 5-9 frames          | 10 frames or more |
+| Short tap     | 5-9 frames          | 7 frames or more  |
 
 **Red LED:** every address seen so far starts with `0`, so the app only offers those 32, but it can
 learn any. The WC210 has four switches, on the side of the part inside the wall, and the fan's
@@ -112,12 +114,15 @@ receiver has four to match. How they map to the address isn't known yet.
 
 In the buttons, `0` means pressed. The upper light pulls two lines low, and one of them is fan low.
 If they don't release together, a real remote can send a stray fan low frame. The app never sends
-it. [Someone else's remote](https://community.home-assistant.io/t/esphome-cc1101-success-with-minkaaire-ceiling-fan-303-875-mhz/1012700)
-uses the same codes, and `111011` for reverse.
+it. The reverse code hasn't been checked against a recording. It comes from
+[two](https://community.home-assistant.io/t/esphome-cc1101-success-with-minkaaire-ceiling-fan-303-875-mhz/1012700)
+[posts](https://community.home-assistant.io/t/minka-aire-airecontrol-fan-light-remote-control/1027302)
+about six-speed remotes, and is the only single line that the other buttons leave unused.
 
 **Green LED:** the address is the eight switches in order, with `0` for on. The codes agree with
 [labrfcat](https://github.com/idatum/labrfcat) and
 [minka_control](https://github.com/netik/minka_control), which worked them out from a TR110A remote.
+Reverse comes from a recording of an RCS212.
 
 ## License
 

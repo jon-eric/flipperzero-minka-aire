@@ -29,6 +29,7 @@ typedef enum {
     MinkaButtonFanLow,
     MinkaButtonFanMedium,
     MinkaButtonFanHigh,
+    MinkaButtonFanReverse,
     MinkaButtonCount,
 } MinkaButton;
 

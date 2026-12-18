@@ -198,21 +198,9 @@ void minka_scene_control_on_enter(void* context) {
 
 static void control_press(MinkaApp* app) {
     const MinkaRoom* room = &app->rooms.items[app->rooms.selected];
-    if(minka_radio_press(app->radio, room->remote, room->address, app->pressed_button)) {
+    if(minka_app_press(app, room, app->pressed_button)) {
         notification_message(app->notifications, &sequence_blink_start_magenta);
-        return;
     }
-
-    uint32_t khz = minka_remotes[room->remote].frequency / 1000;
-    FuriString* text = furi_string_alloc_printf(
-        "This firmware doesn't allow\n%lu.%03lu MHz in your region", khz / 1000, khz % 1000);
-    DialogMessage* message = dialog_message_alloc();
-    dialog_message_set_header(message, "Can't transmit", 64, 4, AlignCenter, AlignTop);
-    dialog_message_set_text(message, furi_string_get_cstr(text), 64, 32, AlignCenter, AlignCenter);
-    dialog_message_set_buttons(message, NULL, "OK", NULL);
-    dialog_message_show(app->dialogs, message);
-    dialog_message_free(message);
-    furi_string_free(text);
 }
 
 static void control_release(MinkaApp* app) {
@@ -225,6 +213,7 @@ bool minka_scene_control_on_event(void* context, SceneManagerEvent event) {
     if(event.type != SceneManagerEventTypeCustom) return false;
     switch(event.event) {
     case ControlEventManageRooms:
+        scene_manager_set_scene_state(app->scene_manager, MinkaSceneRooms, app->rooms.selected);
         scene_manager_next_scene(app->scene_manager, MinkaSceneRooms);
         return true;
     case ControlEventPress:

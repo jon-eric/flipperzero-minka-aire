@@ -58,6 +58,12 @@ typedef struct {
     char edit_name[MINKA_ROOM_NAME_SIZE];
 } MinkaApp;
 
+/**
+ * Start sending a button press for a room, until minka_radio_release(). If the firmware doesn't
+ * allow it, say so and return false.
+ */
+bool minka_app_press(MinkaApp* app, const MinkaRoom* room, MinkaButton button);
+
 /** Write rooms to the SD card if they have changed. */
 void minka_app_save_rooms(MinkaApp* app);
 

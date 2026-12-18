@@ -19,6 +19,7 @@ RED = {
     0x37: "fan low",
     0x2F: "fan medium",
     0x1F: "fan high",
+    0x3B: "fan reverse",
     0x3F: "(released)",
 }
 GREEN = {
@@ -28,6 +29,7 @@ GREEN = {
     0xD: "fan low",
     0xB: "fan medium",
     0x7: "fan high",
+    0xE: "fan reverse",
 }
 BITS = 12
 SPLIT = 500  # us, boundary between a short and a long pulse

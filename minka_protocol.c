@@ -18,13 +18,13 @@ const MinkaRemoteInfo minka_remotes[MinkaRemoteCount] = {
         {
             .name = "Green",
             .frequency = 304250000,
-            .press_frames = 10, // real remotes send 10-21
+            .press_frames = 10, // real remotes send 7-21
             .release_frames = 0,
         },
 };
 
-// The top 6 bits are the address, which always seems to start with a 0. The rest are active-low button lines, so that no button is
-// all ones. The upper light pulls two of them low.
+// The top 6 bits are the address, which always seems to start with a 0. The rest are active-low
+// button lines, so that no button is all ones. The upper light pulls two of them low.
 static const uint8_t red_commands[MinkaButtonCount] = {
     [MinkaButtonLowerLight] = 0x3E,
     [MinkaButtonUpperLight] = 0x36,
@@ -32,6 +32,7 @@ static const uint8_t red_commands[MinkaButtonCount] = {
     [MinkaButtonFanLow] = 0x37,
     [MinkaButtonFanMedium] = 0x2F,
     [MinkaButtonFanHigh] = 0x1F,
+    [MinkaButtonFanReverse] = 0x3B,
 };
 #define RED_RELEASED 0x3F
 
@@ -44,6 +45,7 @@ static const uint8_t green_commands[MinkaButtonCount] = {
     [MinkaButtonFanLow] = 0xD,
     [MinkaButtonFanMedium] = 0xB,
     [MinkaButtonFanHigh] = 0x7,
+    [MinkaButtonFanReverse] = 0xE,
 };
 
 uint8_t minka_address_step(MinkaRemote remote, uint8_t address, int8_t step) {

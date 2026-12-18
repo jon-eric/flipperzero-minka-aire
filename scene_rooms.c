@@ -49,6 +49,7 @@ typedef enum {
     EditRowRemote,
     EditRowAddress,
     EditRowLearn,
+    EditRowReverse,
     EditRowDelete,
     EditEventRemoteChanged, // not a row, but shares their events
 } EditRow;
@@ -109,6 +110,7 @@ void minka_scene_room_edit_on_enter(void* context) {
     variable_item_set_current_value_index(item, STEPPER_MIDDLE);
     edit_address_changed(item); // sets the text
     variable_item_list_add(app->list, "Learn from remote", 1, NULL, NULL);
+    variable_item_list_add(app->list, "Reverse fan", 1, NULL, NULL);
     if(app->rooms.count > 1) {
         variable_item_list_add(app->list, "Delete room", 1, NULL, NULL);
     }
@@ -147,6 +149,13 @@ bool minka_scene_room_edit_on_event(void* context, SceneManagerEvent event) {
         return true;
     case EditRowLearn:
         scene_manager_next_scene(app->scene_manager, MinkaSceneRoomLearn);
+        return true;
+    case EditRowReverse:
+        // A tap, like the button on a real remote. Fans that can't reverse ignore it.
+        if(minka_app_press(app, edited_room(app), MinkaButtonFanReverse)) {
+            minka_radio_release(app->radio);
+            notification_message(app->notifications, &sequence_blink_magenta_100);
+        }
         return true;
     case EditRowDelete:
         if(edit_confirm_delete(app)) {

@@ -45,6 +45,7 @@ static void test_keys(void) {
         {MinkaRemoteRed, 0x01, MinkaButtonFanLow, 0x077},
         {MinkaRemoteRed, 0x01, MinkaButtonFanMedium, 0x06F},
         {MinkaRemoteRed, 0x01, MinkaButtonFanHigh, 0x05F},
+        {MinkaRemoteRed, 0x00, MinkaButtonFanReverse, 0x03B}, // published, not recorded
         // Published by https://github.com/idatum/labrfcat
         {MinkaRemoteGreen, 0x03, MinkaButtonLowerLight, 0xFC6},
         {MinkaRemoteGreen, 0x03, MinkaButtonUpperLight, 0xFCA},
@@ -52,6 +53,7 @@ static void test_keys(void) {
         {MinkaRemoteGreen, 0x03, MinkaButtonFanLow, 0xFCD},
         {MinkaRemoteGreen, 0x03, MinkaButtonFanMedium, 0xFCB},
         {MinkaRemoteGreen, 0x03, MinkaButtonFanHigh, 0xFC7},
+        {MinkaRemoteGreen, 0x03, MinkaButtonFanReverse, 0xFCE}, // from an RCS212
         // Published by https://github.com/netik/minka_control
         {MinkaRemoteGreen, 0x7F, MinkaButtonFanOff, 0x805},
         {MinkaRemoteGreen, 0x7F, MinkaButtonFanLow, 0x80D},
