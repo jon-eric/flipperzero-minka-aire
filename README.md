@@ -1,38 +1,56 @@
 # Minka-Aire remote for Flipper Zero
 
+[![Flipper Zero](https://img.shields.io/badge/Flipper%20Zero-app-FF8200)](https://flipper.net/)
+[![Firmware: stock | Unleashed](https://img.shields.io/badge/firmware-stock%20%7C%20Unleashed-FF8200)](#firmware)
+[![Build](https://github.com/jon-eric/flipperzero-minka-aire/actions/workflows/build.yml/badge.svg)](https://github.com/jon-eric/flipperzero-minka-aire/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/jon-eric/flipperzero-minka-aire)](https://github.com/jon-eric/flipperzero-minka-aire/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+
 Controls Minka-Aire ceiling fans and their lights from a Flipper Zero.
+
+![The app's main screen](images/main-screen.png)
+
+## Features
+
+- **Lights:** toggle the lower and upper lights, and hold to dim or brighten them.
+- **Fan:** off, low, medium and high, and reverse for fans that can do it by remote.
+- **Rooms:** up to 16, each with its own name and remote settings.
+- **Learning:** copies a room's settings from its original remote.
+- **Both kinds of remote:** the older red LED ones, and the newer green LED ones.
 
 ## Supported remotes
 
 |                     | Red LED                  | Green LED                                  |
-| ------------------- | ------------------------ | ------------------------------------------ |
-| Wall control        | WC210                    | WCS212, WCS213                             |
-| Matching handheld   | RC210                    | RCS212, RCS213                             |
+| ------------------- | :----------------------: | :----------------------------------------: |
+|                     | <img src="images/red-led-wall-control.png" alt="A red LED wall control" width="150"> | <img src="images/green-led-wall-control.png" alt="A green LED wall control" width="150"> |
+| Wall control        | [WC210][wc210]           | [WCS212][wcs212], [WCS213][wcs213]         |
+| Matching handheld   | [RC210][rc210]           | [RCS212][rcs212], [RCS213][rcs213]         |
 | Often sold as       | "32 bit"                 | "256 bit"                                  |
 | Frequency           | 303.875 MHz              | 304.25 MHz                                 |
 
-**Firmware:** tested on Unleashed 0.97. Stock firmware only transmits on frequencies allowed in your
-region. In the US and Canada, that rules out red LED remotes, but not green ones. The app respects
-this, and shows a message instead of transmitting.
+[wc210]: https://www.minka.com/wc210.html
+[rc210]: https://www.minka.com/rc210.html
+[wcs212]: https://www.minka.com/wcs212.html
+[rcs212]: https://www.minka.com/rcs212.html
+[wcs213]: https://www.minka.com/wcs213.html
+[rcs213]: https://www.minka.com/rcs213.html
+
+## Firmware
+
+Tested on Unleashed 0.97. Stock firmware only transmits on frequencies allowed in your region. In
+the US and Canada, that rules out red LED remotes, but not green ones. The app respects this, and
+shows a message instead of transmitting.
 
 ## Installing
 
 Download `minka_aire_remote.fap` from the
 [latest release](https://github.com/jon-eric/flipperzero-minka-aire/releases/latest), and copy it
 to `apps/Sub-GHz` on the Flipper's SD card, for example with qFlipper. The same file works on stock
-and Unleashed firmware. If the Flipper says that the app is outdated after a firmware update,
-download it again, or build it yourself.
+and Unleashed firmware. Open it from **Apps → Sub-GHz → Minka-Aire Remote**.
 
 ## Using it
 
-```
-Minka-Aire Remote
-Light   <   Lower    >
-Fan     <   Medium   >
-Room    <   Dining   >
-```
-
-Up and down pick a row, left and right change its value, and OK acts on it:
+On the main screen, up and down pick a row, left and right change its value, and OK acts on it:
 
 - **Light:** tap to toggle, hold to dim or brighten.
 - **Fan:** set the fan to the speed shown.
@@ -64,6 +82,15 @@ Without one, set them by hand:
 Fans for green LED remotes can also learn a new address. According to the WCS213 manual, you turn
 the fan's power off and on, then hold stop for 3 seconds within a minute, before pressing anything
 else. The light blinks twice to confirm. Fan off in the app should do the same.
+
+## Troubleshooting
+
+- **The fan doesn't respond:** check that it has power at the wall. Then check the room's Remote LED
+  and Address, or set them again with **Learn from remote**.
+- **"Can't transmit":** your firmware doesn't allow the remote's frequency in your region. See
+  [Firmware](#firmware) above.
+- **Learn from remote doesn't hear anything:** hold the remote right next to the Flipper, and keep
+  holding stop until the Flipper goes back to the room's page.
 
 ## Building
 
