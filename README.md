@@ -98,13 +98,12 @@ Install [uFBT](https://github.com/flipperdevices/flipperzero-ufbt), then run the
 directory:
 
 ```
-ufbt update --index-url=https://up.unleashedflip.com/directory.json   # Unleashed SDK
-ufbt                                                                  # build to dist/
-ufbt launch                                                           # install over USB and run
+ufbt          # build to dist/
+ufbt launch   # install over USB and run
 ```
 
-For stock firmware, use `ufbt update` without the `--index-url`. Apps built that way also run on
-Unleashed, so releases are built like that.
+The first time, uFBT downloads the SDK for Flipper's official firmware. The app it builds also runs
+on Unleashed.
 
 ### Tests
 
