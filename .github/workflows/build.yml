@@ -1,0 +1,52 @@
+# Tests and builds the app on every push. Pushing a version tag, such as v1.0, also attaches the
+# app to a GitHub release of that name.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the protocol code
+        run: |
+          cc -std=c11 -Wall -Wextra minka_protocol.c tests/test_protocol.c -o test_protocol
+          ./test_protocol
+
+      # An app built for stock firmware also runs on Unleashed, whose API is a newer minor version
+      - name: Build for stock firmware
+        id: build
+        uses: flipperdevices/flipperzero-ufbt-action@v0.1
+        with:
+          sdk-channel: release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event.repository.name }}-${{ steps.build.outputs.suffix }}
+          path: ${{ steps.build.outputs.fap-artifacts }}
+
+      - name: Attach to a release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAP_DIR: ${{ steps.build.outputs.fap-dir }}
+        run: |
+          version=$(sed -n 's/.*fap_version="\(.*\)".*/\1/p' application.fam)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match fap_version $version in application.fam"
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$FAP_DIR"/*.fap --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$FAP_DIR"/*.fap --title "$GITHUB_REF_NAME" --generate-notes
+          fi

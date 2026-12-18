@@ -15,6 +15,14 @@ Controls Minka-Aire ceiling fans and their lights from a Flipper Zero.
 region. In the US and Canada, that rules out red LED remotes, but not green ones. The app respects
 this, and shows a message instead of transmitting.
 
+## Installing
+
+Download `minka_aire_remote.fap` from the
+[latest release](https://github.com/jon-eric/flipperzero-minka-aire/releases/latest), and copy it
+to `apps/Sub-GHz` on the Flipper's SD card, for example with qFlipper. The same file works on stock
+and Unleashed firmware. If the Flipper says that the app is outdated after a firmware update,
+download it again, or build it yourself.
+
 ## Using it
 
 ```
@@ -68,7 +76,8 @@ ufbt                                                                  # build to
 ufbt launch                                                           # install over USB and run
 ```
 
-For stock firmware, use `ufbt update` without the `--index-url`.
+For stock firmware, use `ufbt update` without the `--index-url`. Apps built that way also run on
+Unleashed, so releases are built like that.
 
 ### Tests
 
