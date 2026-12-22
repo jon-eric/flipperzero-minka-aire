@@ -1,7 +1,8 @@
 // Host-side tests for minka_protocol.c. See README.md for how to run them.
 //
 // Any arguments are RAW .sub recordings of real remotes. Every frame found in them is
-// checked against what the encoder makes for the same key.
+// checked against what the encoder makes for the same key, and what Learn from remote would
+// get from each recording is printed.
 #include "../minka_protocol.h"
 
 #include <stdio.h>
@@ -97,6 +98,58 @@ static void test_identify(void) {
         "red release key identified");
 }
 
+// Feed a key to a learner several times. Returns true if any of them taught it the remote.
+static bool
+    learn(MinkaLearner* learner, uint16_t key, int times, MinkaRemote* remote, uint8_t* address) {
+    bool learned = false;
+    for(int i = 0; i < times; i++) {
+        learned |= minka_learner_feed(learner, key, remote, address);
+    }
+    return learned;
+}
+
+static void test_learner(void) {
+    const uint16_t red_off = minka_key(MinkaRemoteRed, 0x1A, MinkaButtonFanOff);
+    const uint16_t red_released = minka_release_key(MinkaRemoteRed, 0x1A);
+    const uint16_t green_off = minka_key(MinkaRemoteGreen, 0x80, MinkaButtonFanOff);
+    // With the last two switches off, this is the same as a red fan off
+    const uint16_t green_low = minka_key(MinkaRemoteGreen, 0x80, MinkaButtonFanLow);
+    MinkaRemote remote = MinkaRemoteCount;
+    uint8_t address = 0;
+    MinkaLearner learner;
+
+    learner = (MinkaLearner){0};
+    CHECK(!learn(&learner, green_off, 2, &remote, &address), "green fan off twice");
+    CHECK(
+        learn(&learner, green_off, 1, &remote, &address) && remote == MinkaRemoteGreen &&
+            address == 0x80,
+        "green fan off three times");
+
+    learner = (MinkaLearner){0};
+    CHECK(!learn(&learner, red_off, 9, &remote, &address), "red fan off still held");
+    CHECK(
+        learn(&learner, red_released, 2, &remote, &address) && remote == MinkaRemoteRed &&
+            address == 0x1A,
+        "red fan off, released");
+
+    learner = (MinkaLearner){0};
+    learn(&learner, red_off, 2, &remote, &address);
+    CHECK(!learn(&learner, red_released, 4, &remote, &address), "red fan off twice, released");
+
+    learner = (MinkaLearner){0};
+    learn(&learner, red_off, 6, &remote, &address);
+    CHECK(
+        !learn(&learner, minka_release_key(MinkaRemoteRed, 0x1B), 4, &remote, &address),
+        "red fan off, released by another address");
+
+    learner = (MinkaLearner){0};
+    CHECK(!learn(&learner, green_low, 20, &remote, &address), "green fan low");
+    CHECK(
+        learn(&learner, green_off, 3, &remote, &address) && remote == MinkaRemoteGreen &&
+            address == 0x80,
+        "green fan off after fan low");
+}
+
 static void test_address_step(void) {
     static const int counts[] = {[MinkaRemoteRed] = 32, [MinkaRemoteGreen] = 256};
     for(MinkaRemote remote = 0; remote < MinkaRemoteCount; remote++) {
@@ -178,8 +231,12 @@ static void check_recording(const char* path) {
 
     static char line[1 << 16];
     MinkaDecoder decoder = {0};
+    MinkaLearner learner = {0};
     long history[MINKA_FRAME_PULSES + 1] = {0}; // a frame and the gap that completed it
     int last_key = -1, run = 0;
+    bool learned = false;
+    MinkaRemote remote = MinkaRemoteRed;
+    uint8_t address = 0;
 
     printf("%s:", path);
     while(fgets(line, sizeof(line), file)) {
@@ -192,6 +249,7 @@ static void check_recording(const char* path) {
 
             uint16_t key;
             if(!minka_decoder_feed(&decoder, value > 0, labs(value), &key)) continue;
+            if(!learned) learned = minka_learner_feed(&learner, key, &remote, &address);
 
             uint16_t ideal[MINKA_FRAME_PULSES];
             minka_encode(key, ideal);
@@ -215,6 +273,7 @@ static void check_recording(const char* path) {
         }
     }
     if(run) printf(" %03Xx%d", last_key, run);
+    if(learned) printf(" learned %s %02X", minka_remotes[remote].name, address);
     printf(run ? "\n" : " no frames\n");
     fclose(file);
 }
@@ -222,6 +281,7 @@ static void check_recording(const char* path) {
 int main(int argc, char** argv) {
     test_keys();
     test_identify();
+    test_learner();
     test_address_step();
     test_waveform();
     test_round_trip();

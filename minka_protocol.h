@@ -59,9 +59,24 @@ uint16_t minka_release_key(MinkaRemote remote, uint8_t address);
 
 /**
  * Work out which remote sent a key, if it is the one for fan off. Other buttons can't be used
- * for this, because some of their keys are valid for both kinds of remote.
+ * for this, because some of their keys are valid for both kinds of remote. Even a red fan off
+ * is also some green remote's fan low: MinkaLearner tells them apart.
  */
 bool minka_identify_fan_off(uint16_t key, MinkaRemote* remote, uint8_t* address);
+
+/** Zero-initialize before use. */
+typedef struct {
+    uint16_t key;
+    uint8_t count; /**< times key has been received in a row */
+} MinkaLearner;
+
+/**
+ * Feed one received key, to learn a remote from its fan off button. Returns true once sure
+ * of the kind of remote and its address, and stores them. A green remote is recognized while
+ * the button is held, but a red one only by the release key it sends after it is let go,
+ * because green remotes never send one.
+ */
+bool minka_learner_feed(MinkaLearner* learner, uint16_t key, MinkaRemote* remote, uint8_t* address);
 
 /** Fill pulses with durations in microseconds. Levels alternate, starting HIGH. */
 void minka_encode(uint16_t key, uint16_t pulses[MINKA_FRAME_PULSES]);

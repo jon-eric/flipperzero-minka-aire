@@ -14,9 +14,6 @@
 // Real remotes leave 11.8 ms between frames. Restarting the transmitter takes up the rest.
 #define FRAME_GAP_MS 8
 
-// Identical frames in a row needed before trusting a received address
-#define LISTEN_FRAMES 3
-
 #define HEARD_NOTHING (-1)
 
 struct MinkaRadio {
@@ -34,9 +31,8 @@ struct MinkaRadio {
     // Listen
     bool listening;
     MinkaDecoder decoder;
-    uint16_t last_key;
-    uint8_t last_key_count;
-    volatile int32_t heard_key;
+    MinkaLearner learner;
+    volatile int32_t heard; // remote << 8 | address, or HEARD_NOTHING
 };
 
 static void minka_radio_wake(uint32_t frequency) {
@@ -172,12 +168,11 @@ void minka_radio_release(MinkaRadio* radio) {
 static void minka_radio_receive_pulse(bool level, uint32_t duration, void* context) {
     MinkaRadio* radio = context;
     uint16_t key;
+    MinkaRemote remote;
+    uint8_t address;
     if(!minka_decoder_feed(&radio->decoder, level, duration, &key)) return;
-
-    if(key != radio->last_key) radio->last_key_count = 0;
-    radio->last_key = key;
-    if(radio->last_key_count < LISTEN_FRAMES) radio->last_key_count++;
-    if(radio->last_key_count == LISTEN_FRAMES) radio->heard_key = key;
+    if(!minka_learner_feed(&radio->learner, key, &remote, &address)) return;
+    radio->heard = (int32_t)remote << 8 | address;
 }
 
 void minka_radio_listen_start(MinkaRadio* radio) {
@@ -187,16 +182,18 @@ void minka_radio_listen_start(MinkaRadio* radio) {
 
     radio->listening = true;
     radio->decoder = (MinkaDecoder){0};
-    radio->last_key_count = 0;
-    radio->heard_key = HEARD_NOTHING;
+    radio->learner = (MinkaLearner){0};
+    radio->heard = HEARD_NOTHING;
     minka_radio_wake(LISTEN_FREQUENCY_HZ);
     furi_hal_subghz_start_async_rx(minka_radio_receive_pulse, radio);
 }
 
 bool minka_radio_listen_result(MinkaRadio* radio, MinkaRemote* remote, uint8_t* address) {
-    int32_t key = radio->heard_key;
-    return radio->listening && key != HEARD_NOTHING &&
-           minka_identify_fan_off(key, remote, address);
+    int32_t heard = radio->heard;
+    if(!radio->listening || heard == HEARD_NOTHING) return false;
+    *remote = (MinkaRemote)(heard >> 8);
+    *address = heard & 0xFF;
+    return true;
 }
 
 void minka_radio_listen_stop(MinkaRadio* radio) {

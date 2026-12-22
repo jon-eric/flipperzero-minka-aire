@@ -61,8 +61,8 @@ Rooms are saved on the SD card in `apps_data/minka_aire_remote/rooms.conf`.
 ### Setting up a room's remote
 
 With a remote that works properly with the fan, open the room, choose **Learn from remote**, and
-hold the remote's stop (fan off) button close to the Flipper. This sets the two things below.
-Other buttons are ignored, because their signals can be ambiguous.
+press and let go of the remote's stop (fan off) button close to the Flipper. This sets the two
+things below. Other buttons are ignored, because their signals can be ambiguous.
 
 Without one, set them by hand:
 
@@ -83,8 +83,8 @@ else. The light blinks twice to confirm. Fan off in the app should do the same.
   and Address, or set them again with **Learn from remote**.
 - **"Can't transmit":** your firmware doesn't allow the remote's frequency, or any close to it, in
   your region.
-- **Learn from remote doesn't hear anything:** hold the remote right next to the Flipper, and keep
-  holding stop until the Flipper goes back to the room's page.
+- **Learn from remote doesn't hear anything:** hold the remote right next to the Flipper, and
+  press stop for about a second before letting go.
 
 ## Building
 

@@ -212,7 +212,7 @@ void minka_scene_room_learn_on_enter(void* context) {
     popup_set_header(app->popup, "Learn remote", 64, 4, AlignCenter, AlignTop);
     popup_set_text(
         app->popup,
-        "Hold the stop button\non the original remote",
+        "Press and let go of stop\non the original remote",
         64,
         34,
         AlignCenter,
@@ -226,7 +226,14 @@ bool minka_scene_room_learn_on_event(void* context, SceneManagerEvent event) {
     MinkaApp* app = context;
     if(event.type != SceneManagerEventTypeTick) return false;
     MinkaRoom* room = edited_room(app);
-    if(minka_radio_listen_result(app->radio, &room->remote, &room->address)) {
+    MinkaRemote remote;
+    uint8_t address;
+    if(minka_radio_listen_result(app->radio, &remote, &address)) {
+        // If this was the wrong kind of remote, switching back to the old kind restores its
+        // address
+        app->edit_addresses[room->remote] = room->address;
+        room->remote = remote;
+        room->address = address;
         app->rooms_changed = true;
         scene_manager_previous_scene(app->scene_manager);
         notification_message(app->notifications, &sequence_success);

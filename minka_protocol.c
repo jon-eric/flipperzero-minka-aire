@@ -6,6 +6,9 @@
 #define PULSE_MAX_US   950
 #define GAP_MIN_US     5000
 
+// Identical frames in a row needed before trusting a received key
+#define LEARN_FRAMES 3
+
 const MinkaRemoteInfo minka_remotes[MinkaRemoteCount] = {
     [MinkaRemoteRed] =
         {
@@ -76,6 +79,33 @@ bool minka_identify_fan_off(uint16_t key, MinkaRemote* remote, uint8_t* address)
         return true;
     }
     return false;
+}
+
+bool minka_learner_feed(MinkaLearner* learner, uint16_t key, MinkaRemote* remote, uint8_t* address) {
+    MinkaRemote heard_remote;
+    uint8_t heard_address;
+    bool learned;
+
+    if(key == learner->key) {
+        if(learner->count < LEARN_FRAMES) learner->count++;
+        learned = learner->count == LEARN_FRAMES &&
+                  minka_identify_fan_off(key, &heard_remote, &heard_address) &&
+                  heard_remote == MinkaRemoteGreen;
+    } else {
+        // What looked like a red fan off was one if the remote's release key follows it
+        learned = learner->count == LEARN_FRAMES &&
+                  minka_identify_fan_off(learner->key, &heard_remote, &heard_address) &&
+                  heard_remote == MinkaRemoteRed &&
+                  key == minka_release_key(MinkaRemoteRed, heard_address);
+        learner->key = key;
+        learner->count = 1;
+    }
+
+    if(learned) {
+        *remote = heard_remote;
+        *address = heard_address;
+    }
+    return learned;
 }
 
 void minka_encode(uint16_t key, uint16_t pulses[MINKA_FRAME_PULSES]) {
