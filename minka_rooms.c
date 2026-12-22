@@ -6,9 +6,10 @@
 
 #define TAG "MinkaRooms"
 
-#define ROOMS_PATH     APP_DATA_PATH("rooms.conf")
-#define ROOMS_FILETYPE "Minka-Aire Rooms"
-#define ROOMS_VERSION  2 // version 1 had no remotes, because they were all red
+#define ROOMS_PATH        APP_DATA_PATH("rooms.conf")
+#define ROOMS_BACKUP_PATH APP_DATA_PATH("rooms.bak")
+#define ROOMS_FILETYPE    "Minka-Aire Rooms"
+#define ROOMS_VERSION     2 // version 1 had no remotes, because they were all red
 
 static bool minka_rooms_read_remote(FlipperFormat* file, FuriString* string, MinkaRemote* remote) {
     if(!flipper_format_read_string(file, "Remote", string)) return false;
@@ -21,22 +22,42 @@ static bool minka_rooms_read_remote(FlipperFormat* file, FuriString* string, Min
     return false;
 }
 
-static void minka_rooms_read(MinkaRooms* rooms, FlipperFormat* file, FuriString* string) {
-    uint32_t version, selected;
-    if(!flipper_format_read_header(file, string, &version)) return;
-    if(!furi_string_equal(string, ROOMS_FILETYPE) || version > ROOMS_VERSION) return;
-    if(!flipper_format_read_uint32(file, "Selected", &selected, 1)) return;
+// Read what follows a room's name
+static bool minka_rooms_read_settings(
+    MinkaRoom* room,
+    FlipperFormat* file,
+    FuriString* string,
+    uint32_t version) {
+    room->remote = MinkaRemoteRed;
+    // Strict, so that a missing line isn't taken from the next room
+    flipper_format_set_strict_mode(file, true);
+    bool ok = (version == 1 || minka_rooms_read_remote(file, string, &room->remote)) &&
+              flipper_format_read_hex(file, "Address", &room->address, 1);
+    flipper_format_set_strict_mode(file, false);
+    return ok;
+}
 
-    while(rooms->count < MINKA_ROOMS_MAX) {
+// Skips rooms that can't be read. Returns false if there was anything that couldn't.
+static bool minka_rooms_read(MinkaRooms* rooms, FlipperFormat* file, FuriString* string) {
+    uint32_t version, selected;
+    if(!flipper_format_read_header(file, string, &version)) return false;
+    if(!furi_string_equal(string, ROOMS_FILETYPE) || version > ROOMS_VERSION) return false;
+    if(!flipper_format_read_uint32(file, "Selected", &selected, 1)) return false;
+
+    bool complete = true;
+    for(uint32_t i = 0; rooms->count < MINKA_ROOMS_MAX; i++) {
         MinkaRoom* room = &rooms->items[rooms->count];
         if(!flipper_format_read_string(file, "Name", string)) break;
         strlcpy(room->name, furi_string_get_cstr(string), sizeof(room->name));
-        room->remote = MinkaRemoteRed;
-        if(version > 1 && !minka_rooms_read_remote(file, string, &room->remote)) break;
-        if(!flipper_format_read_hex(file, "Address", &room->address, 1)) break;
-        rooms->count++;
+        if(minka_rooms_read_settings(room, file, string, version)) {
+            if(i == selected) rooms->selected = rooms->count;
+            rooms->count++;
+        } else {
+            complete = false;
+        }
     }
-    if(selected < rooms->count) rooms->selected = selected;
+    // Anything left is after an empty name, or more rooms than fit
+    return complete && !flipper_format_read_string(file, "Address", string);
 }
 
 void minka_rooms_load(MinkaRooms* rooms) {
@@ -45,11 +66,17 @@ void minka_rooms_load(MinkaRooms* rooms) {
     Storage* storage = furi_record_open(RECORD_STORAGE);
     FlipperFormat* file = flipper_format_file_alloc(storage);
     FuriString* string = furi_string_alloc();
-    if(flipper_format_file_open_existing(file, ROOMS_PATH)) {
-        minka_rooms_read(rooms, file, string);
-    }
+    bool complete = !flipper_format_file_open_existing(file, ROOMS_PATH) ||
+                    minka_rooms_read(rooms, file, string);
     furi_string_free(string);
     flipper_format_free(file);
+
+    if(!complete) {
+        // The next save would lose what couldn't be read
+        FURI_LOG_W(TAG, "Can't read all of the saved rooms, keeping a copy");
+        storage_simply_remove(storage, ROOMS_BACKUP_PATH);
+        storage_common_copy(storage, ROOMS_PATH, ROOMS_BACKUP_PATH);
+    }
     furi_record_close(RECORD_STORAGE);
 
     if(!rooms->count) {

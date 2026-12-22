@@ -21,7 +21,10 @@ typedef struct {
     uint8_t selected;
 } MinkaRooms;
 
-/** Falls back to a single default room if there is no usable file. */
+/**
+ * Skips any rooms that can't be read, after copying the file to rooms.bak. Falls back to a single
+ * default room if there are none.
+ */
 void minka_rooms_load(MinkaRooms* rooms);
 
 bool minka_rooms_save(const MinkaRooms* rooms);
