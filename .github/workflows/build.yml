@@ -15,21 +15,20 @@ jobs:
     permissions:
       contents: write # to create the release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Test the protocol code
         run: |
           cc -std=c11 -Wall -Wextra minka_protocol.c tests/test_protocol.c -o test_protocol
           ./test_protocol
 
-      # An app built for stock firmware also runs on Unleashed, whose API is a newer minor version
       - name: Build for stock firmware
         id: build
         uses: flipperdevices/flipperzero-ufbt-action@v0.1
         with:
           sdk-channel: release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ github.event.repository.name }}-${{ steps.build.outputs.suffix }}
           path: ${{ steps.build.outputs.fap-artifacts }}

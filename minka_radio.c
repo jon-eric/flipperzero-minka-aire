@@ -7,6 +7,10 @@
 // Halfway between the two kinds of remote. The receiver is 650 kHz wide, so it hears both.
 #define LISTEN_FREQUENCY_HZ 304062500
 
+// How far from a remote's own frequency the app will transmit, when the firmware doesn't allow
+// that one. A red LED fan has been seen responding to a green LED remote, which is this far off.
+#define MAX_FREQUENCY_OFFSET_HZ 375000
+
 // Real remotes leave 11.8 ms between frames. Restarting the transmitter takes up the rest.
 #define FRAME_GAP_MS 8
 
@@ -17,6 +21,7 @@
 
 struct MinkaRadio {
     FuriThread* thread;
+    uint32_t frequencies[MinkaRemoteCount]; // what each remote is sent on, 0 if nothing is allowed
 
     // Transmit
     MinkaRemote remote;
@@ -87,8 +92,48 @@ static int32_t minka_radio_transmit_thread(void* context) {
     return 0;
 }
 
+// The firmware refuses to turn the transmitter on for a frequency it doesn't allow
+static bool minka_radio_can_transmit(uint32_t frequency) {
+    minka_radio_wake(frequency);
+    bool allowed = furi_hal_subghz_tx();
+    furi_hal_subghz_idle();
+    minka_radio_sleep();
+    return allowed;
+}
+
+// The frequency nearest to the given one that the region's bands include, or 0 if none is
+// within MAX_FREQUENCY_OFFSET_HZ
+static uint32_t minka_radio_nearest_in_region(uint32_t frequency) {
+    const FuriHalRegion* region = furi_hal_region_get();
+    if(!region) return 0; // not provisioned
+
+    uint32_t nearest = 0;
+    uint32_t nearest_offset = MAX_FREQUENCY_OFFSET_HZ + 1;
+    for(uint16_t i = 0; i < region->bands_count; i++) {
+        const FuriHalRegionBand* band = &region->bands[i];
+        uint32_t candidate = CLAMP(frequency, band->end, band->start);
+        uint32_t offset = candidate > frequency ? candidate - frequency : frequency - candidate;
+        if(offset < nearest_offset) {
+            nearest = candidate;
+            nearest_offset = offset;
+        }
+    }
+    return nearest;
+}
+
+static uint32_t minka_radio_choose_frequency(uint32_t frequency) {
+    if(minka_radio_can_transmit(frequency)) return frequency;
+    // The firmware only allows the bands of the Flipper's region
+    uint32_t nearest = minka_radio_nearest_in_region(frequency);
+    if(nearest && minka_radio_can_transmit(nearest)) return nearest;
+    return 0;
+}
+
 MinkaRadio* minka_radio_alloc(void) {
     MinkaRadio* radio = malloc(sizeof(MinkaRadio));
+    for(MinkaRemote remote = 0; remote < MinkaRemoteCount; remote++) {
+        radio->frequencies[remote] = minka_radio_choose_frequency(minka_remotes[remote].frequency);
+    }
     radio->thread = furi_thread_alloc_ex("MinkaRadioTx", 2048, minka_radio_transmit_thread, radio);
     return radio;
 }
@@ -107,13 +152,9 @@ bool minka_radio_press(MinkaRadio* radio, MinkaRemote remote, uint8_t address, M
     minka_radio_release(radio);
     furi_thread_join(radio->thread);
 
-    minka_radio_wake(minka_remotes[remote].frequency);
-    // Each firmware has its own API for what it allows, but they all enforce it here
-    if(!furi_hal_subghz_tx()) {
-        minka_radio_sleep();
-        return false;
-    }
-    furi_hal_subghz_idle();
+    uint32_t frequency = radio->frequencies[remote];
+    if(!frequency) return false;
+    minka_radio_wake(frequency);
 
     radio->remote = remote;
     radio->address = address;

@@ -88,9 +88,9 @@ def describe(key, green):
 
 
 def is_green(path):
-    """Red remotes are at 303.875 MHz, and green ones at 304.25 MHz."""
+    """Red remotes are at 303.875 MHz, or 304.1 MHz from the app, and green ones at 304.25 MHz."""
     with open(path, encoding="ascii") as f:
-        return any(int(m[1]) > 304062500 for m in re.finditer(r"^Frequency: (\d+)", f.read(), re.M))
+        return any(int(m[1]) > 304175000 for m in re.finditer(r"^Frequency: (\d+)", f.read(), re.M))
 
 
 def main():

@@ -8,6 +8,10 @@
 
 typedef struct MinkaRadio MinkaRadio;
 
+/**
+ * Also works out what each remote is sent on: its own frequency, or if the firmware doesn't
+ * allow that, the nearest one it does allow, up to 375 kHz away.
+ */
 MinkaRadio* minka_radio_alloc(void);
 
 /** Finishes any transmission or reception in progress first. */
@@ -15,7 +19,7 @@ void minka_radio_free(MinkaRadio* radio);
 
 /**
  * Press a button: the command repeats in the background until minka_radio_release().
- * Returns false if the firmware does not allow transmitting on the remote's frequency.
+ * Returns false if the firmware doesn't allow the remote's frequency, or any close to it.
  */
 bool minka_radio_press(MinkaRadio* radio, MinkaRemote remote, uint8_t address, MinkaButton button);
 

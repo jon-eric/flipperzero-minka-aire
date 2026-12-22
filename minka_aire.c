@@ -55,7 +55,9 @@ bool minka_app_press(MinkaApp* app, const MinkaRoom* room, MinkaButton button) {
 
     uint32_t khz = minka_remotes[room->remote].frequency / 1000;
     FuriString* text = furi_string_alloc_printf(
-        "This firmware doesn't allow\n%lu.%03lu MHz in your region", khz / 1000, khz % 1000);
+        "This firmware doesn't allow\n%lu.%03lu MHz in your region,\nor anything close to it",
+        khz / 1000,
+        khz % 1000);
     DialogMessage* message = dialog_message_alloc();
     dialog_message_set_header(message, "Can't transmit", 64, 4, AlignCenter, AlignTop);
     dialog_message_set_text(message, furi_string_get_cstr(text), 64, 32, AlignCenter, AlignCenter);

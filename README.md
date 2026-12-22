@@ -1,7 +1,7 @@
 # Minka-Aire remote for Flipper Zero
 
 [![Flipper Zero](https://img.shields.io/badge/Flipper%20Zero-app-FF8200)](https://flipper.net/)
-[![Firmware: stock | Unleashed](https://img.shields.io/badge/firmware-stock%20%7C%20Unleashed-FF8200)](#firmware)
+![Firmware: stock](https://img.shields.io/badge/firmware-stock-FF8200)
 [![Build](https://github.com/jon-eric/flipperzero-minka-aire/actions/workflows/build.yml/badge.svg)](https://github.com/jon-eric/flipperzero-minka-aire/actions/workflows/build.yml)
 [![Latest release](https://img.shields.io/github/v/release/jon-eric/flipperzero-minka-aire)](https://github.com/jon-eric/flipperzero-minka-aire/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -35,18 +35,12 @@ Controls Minka-Aire ceiling fans and their lights from a Flipper Zero.
 [wcs213]: https://www.minka.com/wcs213.html
 [rcs213]: https://www.minka.com/rcs213.html
 
-## Firmware
-
-Tested on Unleashed 0.97. Stock firmware only transmits on frequencies allowed in your region. In
-the US and Canada, that rules out red LED remotes, but not green ones. The app respects this, and
-shows a message instead of transmitting.
-
 ## Installing
 
 Download `minka_aire_remote.fap` from the
 [latest release](https://github.com/jon-eric/flipperzero-minka-aire/releases/latest), and copy it
-to `apps/Sub-GHz` on the Flipper's SD card, for example with qFlipper. The same file works on stock
-and Unleashed firmware. Open it from **Apps → Sub-GHz → Minka-Aire Remote**.
+to `apps/Sub-GHz` on the Flipper's SD card, for example with qFlipper. Open it from
+**Apps → Sub-GHz → Minka-Aire Remote**.
 
 ## Using it
 
@@ -87,8 +81,8 @@ else. The light blinks twice to confirm. Fan off in the app should do the same.
 
 - **The fan doesn't respond:** check that it has power at the wall. Then check the room's Remote LED
   and Address, or set them again with **Learn from remote**.
-- **"Can't transmit":** your firmware doesn't allow the remote's frequency in your region. See
-  [Firmware](#firmware) above.
+- **"Can't transmit":** your firmware doesn't allow the remote's frequency, or any close to it, in
+  your region.
 - **Learn from remote doesn't hear anything:** hold the remote right next to the Flipper, and keep
   holding stop until the Flipper goes back to the room's page.
 
@@ -102,8 +96,7 @@ ufbt          # build to dist/
 ufbt launch   # install over USB and run
 ```
 
-The first time, uFBT downloads the SDK for Flipper's official firmware. The app it builds also runs
-on Unleashed.
+The first time, uFBT downloads the SDK for Flipper's official firmware.
 
 ### Tests
 
