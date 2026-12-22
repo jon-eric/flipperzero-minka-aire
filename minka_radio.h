@@ -29,7 +29,7 @@ bool minka_radio_press(MinkaRadio* radio, MinkaRemote remote, uint8_t address, M
  */
 void minka_radio_release(MinkaRadio* radio);
 
-/** Listen for the fan off button of either kind of remote. */
+/** Listen for either kind of remote. minka_learner_feed() says which buttons work. */
 void minka_radio_listen_start(MinkaRadio* radio);
 
 /** Returns true once a remote has been heard, and stores what it is. */

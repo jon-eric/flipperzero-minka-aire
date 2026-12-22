@@ -72,30 +72,35 @@ static void test_identify(void) {
     for(MinkaRemote remote = 0; remote < MinkaRemoteCount; remote++) {
         for(int address = 0; address < (remote == MinkaRemoteRed ? 64 : 256); address++) {
             for(MinkaButton button = 0; button < MinkaButtonCount; button++) {
+                bool certain;
+                if(remote == MinkaRemoteRed) {
+                    certain = button == MinkaButtonFanMedium || button == MinkaButtonFanHigh;
+                } else {
+                    // With the last two switches off, the others are the same as red buttons
+                    certain = (address & 3) || button == MinkaButtonFanOff ||
+                              button == MinkaButtonUpperLight;
+                }
                 MinkaRemote heard_remote = MinkaRemoteCount;
                 uint8_t heard_address = 0;
-                bool heard = minka_identify_fan_off(
+                bool heard = minka_identify(
                     minka_key(remote, address, button), &heard_remote, &heard_address);
-                if(button == MinkaButtonFanOff) {
-                    CHECK(
-                        heard && heard_remote == remote && heard_address == address,
-                        "fan off of remote %d address %02X",
-                        remote,
-                        address);
-                } else if(remote == MinkaRemoteGreen && button == MinkaButtonFanLow) {
-                    // With the last two switches off, this is the same as a red fan off
-                    CHECK(heard == !(address & 3), "fan low of green address %02X", address);
-                } else {
-                    CHECK(!heard, "button %d of remote %d identified", button, remote);
-                }
+                CHECK(
+                    heard == certain &&
+                        (!heard || (heard_remote == remote && heard_address == address)),
+                    "button %d of remote %d address %02X",
+                    button,
+                    remote,
+                    address);
             }
         }
     }
-    MinkaRemote remote;
-    uint8_t address;
+    MinkaRemote remote = MinkaRemoteCount;
+    uint8_t address = 0;
     CHECK(
-        !minka_identify_fan_off(minka_release_key(MinkaRemoteRed, 1), &remote, &address),
-        "red release key identified");
+        minka_identify(minka_release_key(MinkaRemoteRed, 0x2A), &remote, &address) &&
+            remote == MinkaRemoteRed && address == 0x2A,
+        "red release key");
+    CHECK(!minka_identify(0x000, &remote, &address), "key of neither remote identified");
 }
 
 // Feed a key to a learner several times. Returns true if any of them taught it the remote.
@@ -110,6 +115,7 @@ static bool
 
 static void test_learner(void) {
     const uint16_t red_off = minka_key(MinkaRemoteRed, 0x1A, MinkaButtonFanOff);
+    const uint16_t red_high = minka_key(MinkaRemoteRed, 0x1A, MinkaButtonFanHigh);
     const uint16_t red_released = minka_release_key(MinkaRemoteRed, 0x1A);
     const uint16_t green_off = minka_key(MinkaRemoteGreen, 0x80, MinkaButtonFanOff);
     // With the last two switches off, this is the same as a red fan off
@@ -128,19 +134,48 @@ static void test_learner(void) {
     learner = (MinkaLearner){0};
     CHECK(!learn(&learner, red_off, 9, &remote, &address), "red fan off still held");
     CHECK(
-        learn(&learner, red_released, 2, &remote, &address) && remote == MinkaRemoteRed &&
+        learn(&learner, red_released, 1, &remote, &address) && remote == MinkaRemoteRed &&
             address == 0x1A,
         "red fan off, released");
 
     learner = (MinkaLearner){0};
-    learn(&learner, red_off, 2, &remote, &address);
-    CHECK(!learn(&learner, red_released, 4, &remote, &address), "red fan off twice, released");
+    CHECK(!learn(&learner, red_high, 2, &remote, &address), "red fan high twice");
+    CHECK(
+        learn(&learner, red_high, 1, &remote, &address) && remote == MinkaRemoteRed &&
+            address == 0x1A,
+        "red fan high three times");
+
+    learner = (MinkaLearner){0};
+    learn(&learner, red_off, 1, &remote, &address);
+    CHECK(!learn(&learner, red_released, 1, &remote, &address), "two red frames");
+    CHECK(learn(&learner, red_released, 1, &remote, &address), "three red frames");
 
     learner = (MinkaLearner){0};
     learn(&learner, red_off, 6, &remote, &address);
     CHECK(
-        !learn(&learner, minka_release_key(MinkaRemoteRed, 0x1B), 4, &remote, &address),
+        !learn(&learner, minka_release_key(MinkaRemoteRed, 0x1B), 2, &remote, &address),
         "red fan off, released by another address");
+
+    learner = (MinkaLearner){0};
+    CHECK(
+        !learn(&learner, minka_release_key(MinkaRemoteRed, 0x00), 2, &remote, &address),
+        "red address 00 released twice");
+
+    // Fan off and fan low together, which looks like a green fan off
+    learner = (MinkaLearner){0};
+    learn(&learner, red_off, 6, &remote, &address);
+    CHECK(
+        !learn(
+            &learner,
+            red_off & minka_key(MinkaRemoteRed, 0x1A, MinkaButtonFanLow),
+            2,
+            &remote,
+            &address),
+        "two red buttons overlapping");
+    CHECK(
+        learn(&learner, red_released, 1, &remote, &address) && remote == MinkaRemoteRed &&
+            address == 0x1A,
+        "two red buttons, released");
 
     learner = (MinkaLearner){0};
     CHECK(!learn(&learner, green_low, 20, &remote, &address), "green fan low");
@@ -148,6 +183,42 @@ static void test_learner(void) {
         learn(&learner, green_off, 3, &remote, &address) && remote == MinkaRemoteGreen &&
             address == 0x80,
         "green fan off after fan low");
+}
+
+// Tap every button at every address, and check that none teaches the wrong remote
+static void test_learn_any_button(void) {
+    for(MinkaRemote remote = 0; remote < MinkaRemoteCount; remote++) {
+        for(int address = 0; address < (remote == MinkaRemoteRed ? 64 : 256); address++) {
+            for(MinkaButton button = 0; button < MinkaButtonCount; button++) {
+                MinkaLearner learner = {0};
+                MinkaRemote heard_remote = MinkaRemoteCount;
+                uint8_t heard_address = 0;
+                uint16_t key = minka_key(remote, address, button);
+                bool learned = learn(&learner, key, 5, &heard_remote, &heard_address);
+                // Red remotes don't send a release key after reverse
+                bool released = remote == MinkaRemoteRed && button != MinkaButtonFanReverse;
+                if(released) {
+                    learned |= learn(
+                        &learner,
+                        minka_release_key(remote, address),
+                        1,
+                        &heard_remote,
+                        &heard_address);
+                }
+                bool certain = remote == MinkaRemoteRed ?
+                                   released :
+                                   (address & 3) || button == MinkaButtonFanOff ||
+                                       button == MinkaButtonUpperLight;
+                CHECK(
+                    learned == certain &&
+                        (!learned || (heard_remote == remote && heard_address == address)),
+                    "tap of button %d of remote %d address %02X",
+                    button,
+                    remote,
+                    address);
+            }
+        }
+    }
 }
 
 static void test_address_step(void) {
@@ -282,6 +353,7 @@ int main(int argc, char** argv) {
     test_keys();
     test_identify();
     test_learner();
+    test_learn_any_button();
     test_address_step();
     test_waveform();
     test_round_trip();

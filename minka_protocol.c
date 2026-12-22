@@ -6,7 +6,7 @@
 #define PULSE_MAX_US   950
 #define GAP_MIN_US     5000
 
-// Identical frames in a row needed before trusting a received key
+// Matching frames in a row needed before trusting a received key
 #define LEARN_FRAMES 3
 
 const MinkaRemoteInfo minka_remotes[MinkaRemoteCount] = {
@@ -67,45 +67,44 @@ uint16_t minka_release_key(MinkaRemote remote, uint8_t address) {
     return (uint16_t)((address & 0x3F) << 6) | RED_RELEASED;
 }
 
-bool minka_identify_fan_off(uint16_t key, MinkaRemote* remote, uint8_t* address) {
-    if((key & 0x3F) == red_commands[MinkaButtonFanOff]) {
-        *remote = MinkaRemoteRed;
-        *address = key >> 6;
-        return true;
-    }
-    if((key & 0xF) == green_commands[MinkaButtonFanOff]) {
-        *remote = MinkaRemoteGreen;
-        *address = ~(key >> 4);
-        return true;
+static bool is_command(const uint8_t commands[MinkaButtonCount], uint8_t command) {
+    for(MinkaButton button = 0; button < MinkaButtonCount; button++) {
+        if(commands[button] == command) return true;
     }
     return false;
 }
 
+bool minka_identify(uint16_t key, MinkaRemote* remote, uint8_t* address) {
+    uint8_t red_command = key & 0x3F;
+    bool red = red_command == RED_RELEASED || is_command(red_commands, red_command);
+    bool green = is_command(green_commands, key & 0xF);
+    if(red == green) return false; // could be from both, or is from neither
+
+    *remote = red ? MinkaRemoteRed : MinkaRemoteGreen;
+    *address = red ? key >> 6 : ~(key >> 4);
+    return true;
+}
+
 bool minka_learner_feed(MinkaLearner* learner, uint16_t key, MinkaRemote* remote, uint8_t* address) {
+    if(key != learner->key) learner->same_key = 0;
+    if(key >> 6 != learner->key >> 6) learner->same_red_address = 0;
+    if(learner->same_key < LEARN_FRAMES) learner->same_key++;
+    if(learner->same_red_address < LEARN_FRAMES) learner->same_red_address++;
+    learner->key = key;
+
     MinkaRemote heard_remote;
     uint8_t heard_address;
-    bool learned;
+    if(!minka_identify(key, &heard_remote, &heard_address)) return false;
 
-    if(key == learner->key) {
-        if(learner->count < LEARN_FRAMES) learner->count++;
-        learned = learner->count == LEARN_FRAMES &&
-                  minka_identify_fan_off(key, &heard_remote, &heard_address) &&
-                  heard_remote == MinkaRemoteGreen;
-    } else {
-        // What looked like a red fan off was one if the remote's release key follows it
-        learned = learner->count == LEARN_FRAMES &&
-                  minka_identify_fan_off(learner->key, &heard_remote, &heard_address) &&
-                  heard_remote == MinkaRemoteRed &&
-                  key == minka_release_key(MinkaRemoteRed, heard_address);
-        learner->key = key;
-        learner->count = 1;
-    }
+    // Red remotes send as few as two release frames, so the frames before them count too. Green
+    // ones need identical frames, because two red buttons pressed together can look like one.
+    uint8_t frames = heard_remote == MinkaRemoteRed ? learner->same_red_address :
+                                                      learner->same_key;
+    if(frames < LEARN_FRAMES) return false;
 
-    if(learned) {
-        *remote = heard_remote;
-        *address = heard_address;
-    }
-    return learned;
+    *remote = heard_remote;
+    *address = heard_address;
+    return true;
 }
 
 void minka_encode(uint16_t key, uint16_t pulses[MINKA_FRAME_PULSES]) {

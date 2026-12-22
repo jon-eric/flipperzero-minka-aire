@@ -58,23 +58,25 @@ uint16_t minka_key(MinkaRemote remote, uint8_t address, MinkaButton button);
 uint16_t minka_release_key(MinkaRemote remote, uint8_t address);
 
 /**
- * Work out which remote sent a key, if it is the one for fan off. Other buttons can't be used
- * for this, because some of their keys are valid for both kinds of remote. Even a red fan off
- * is also some green remote's fan low: MinkaLearner tells them apart.
+ * Work out which remote sent a key. Returns false if it isn't valid for either kind, or if it is
+ * valid for both. When a green remote's last two switches are off, only its fan off and upper
+ * light can't be mistaken for a red remote's buttons. A red remote's fan medium, fan high and
+ * release keys can't be mistaken for a green remote's.
  */
-bool minka_identify_fan_off(uint16_t key, MinkaRemote* remote, uint8_t* address);
+bool minka_identify(uint16_t key, MinkaRemote* remote, uint8_t* address);
 
 /** Zero-initialize before use. */
 typedef struct {
     uint16_t key;
-    uint8_t count; /**< times key has been received in a row */
+    uint8_t same_key; /**< times key has been received in a row */
+    uint8_t same_red_address; /**< keys in a row with the same address, if they are red */
 } MinkaLearner;
 
 /**
- * Feed one received key, to learn a remote from its fan off button. Returns true once sure
- * of the kind of remote and its address, and stores them. A green remote is recognized while
- * the button is held, but a red one only by the release key it sends after it is let go,
- * because green remotes never send one.
+ * Feed one received key, to learn a remote from its buttons. Returns true once sure of the kind
+ * of remote and its address, and stores them. Any button of a red remote works except reverse, but
+ * most only once it is let go, because of the release key, which reverse doesn't send. Some of a
+ * green remote's may never work, as described above, but fan off always does.
  */
 bool minka_learner_feed(MinkaLearner* learner, uint16_t key, MinkaRemote* remote, uint8_t* address);
 

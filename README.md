@@ -62,7 +62,8 @@ Rooms are saved on the SD card in `apps_data/minka_aire_remote/rooms.conf`.
 
 With a remote that works properly with the fan, open the room, choose **Learn from remote**, and
 press and let go of the remote's stop (fan off) button close to the Flipper. This sets the two
-things below. Other buttons are ignored, because their signals can be ambiguous.
+things below. Other buttons usually work too, but the app ignores any that could have come from the
+other kind of remote, such as reverse on a red LED one.
 
 Without one, set them by hand:
 
@@ -143,10 +144,10 @@ receiver has four to match. How they map to the address isn't known yet.
 
 In the buttons, `0` means pressed. The upper light pulls two lines low, and one of them is fan low.
 If they don't release together, a real remote can send a stray fan low frame. The app never sends
-it. The reverse code hasn't been checked against a recording. It comes from
+it. Reverse comes from a recording of a WC210, which has nothing after release, and agrees with
 [two](https://community.home-assistant.io/t/esphome-cc1101-success-with-minkaaire-ceiling-fan-303-875-mhz/1012700)
 [posts](https://community.home-assistant.io/t/minka-aire-airecontrol-fan-light-remote-control/1027302)
-about six-speed remotes, and is the only single line that the other buttons leave unused.
+about six-speed remotes.
 
 **Green LED:** the address is the eight switches in order, with `0` for on. The codes agree with
 [labrfcat](https://github.com/idatum/labrfcat) and
