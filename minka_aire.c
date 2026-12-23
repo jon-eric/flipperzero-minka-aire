@@ -70,8 +70,9 @@ bool minka_app_press(MinkaApp* app, const MinkaRoom* room, MinkaButton button) {
 
 void minka_app_save_rooms(MinkaApp* app) {
     if(!app->rooms_changed) return;
-    app->rooms_changed = false;
-    if(!minka_rooms_save(&app->rooms)) {
+    if(minka_rooms_save(&app->rooms)) {
+        app->rooms_changed = false;
+    } else {
         dialog_message_show_storage_error(app->dialogs, "Can't save rooms");
     }
 }

@@ -64,7 +64,7 @@ typedef struct {
  */
 bool minka_app_press(MinkaApp* app, const MinkaRoom* room, MinkaButton button);
 
-/** Write rooms to the SD card if they have changed. */
+/** Write rooms to the SD card if they have changed. If that fails, say so; the next call retries. */
 void minka_app_save_rooms(MinkaApp* app);
 
 /** The main screen. Uses app->rooms. */
