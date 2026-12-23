@@ -68,11 +68,14 @@ other kind of remote, such as reverse on a red LED one.
 Without one, set them by hand:
 
 - **Remote LED:** the kind of remote that the fan was made for.
-- **Address:** has to match the fan.
-  - Red LED: step through the 32 addresses, trying each one, until the fan responds.
-  - Green LED: the remote's eight switches as a hexadecimal number, with 1 for on. For example, only
-    switches 7 and 8 on is `00000011`, or `03`. On a wall control, the switches are behind the
-    faceplate, so turn off the breaker first.
+- **Address:** has to match the fan. It comes from the switches in the remote. On a wall control,
+  they are behind the faceplate, so turn off the breaker first.
+  - Red LED: write the four switches between a 0 and a 1, with 0 for on, as a hexadecimal number.
+    For example, only switches 3 and 4 off is `000111`, or `07`. If you can't read the switches,
+    step through the addresses until the fan responds. Try the odd ones first (`01`, `03`, and so on
+    up to `1F`), as three-speed fans seem to use only those.
+  - Green LED: write the eight switches, with 1 for on, as a hexadecimal number. For example, only
+    switches 7 and 8 on is `00000011`, or `03`.
 
 Fans for green LED remotes can also learn a new address. According to the WCS213 manual, you turn
 the fan's power off and on, then hold stop for 3 seconds within a minute, before pressing anything
@@ -138,9 +141,9 @@ differently:
 | After release | `111111`, 2-4 times | Nothing           |
 | Short tap     | 5-9 frames          | 7 frames or more  |
 
-**Red LED:** every address seen so far starts with `0`, so the app only offers those 32, but it can
-learn any. The WC210 has four switches, on the side of the part inside the wall, and the fan's
-receiver has four to match. How they map to the address isn't known yet.
+**Red LED:** the address is `0`, then the WC210's four switches in order, with `0` for on, then `1`.
+The order of switches 1 to 3 is assumed. Some six-speed remotes use `000000` instead, so the app
+offers all 32 addresses that start with `0`, and can learn any.
 
 In the buttons, `0` means pressed. The upper light pulls two lines low, and one of them is fan low.
 If they don't release together, a real remote can send a stray fan low frame. The app never sends

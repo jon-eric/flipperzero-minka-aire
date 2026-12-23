@@ -46,7 +46,7 @@ static void test_keys(void) {
         {MinkaRemoteRed, 0x01, MinkaButtonFanLow, 0x077},
         {MinkaRemoteRed, 0x01, MinkaButtonFanMedium, 0x06F},
         {MinkaRemoteRed, 0x01, MinkaButtonFanHigh, 0x05F},
-        {MinkaRemoteRed, 0x00, MinkaButtonFanReverse, 0x03B}, // published, not recorded
+        {MinkaRemoteRed, 0x00, MinkaButtonFanReverse, 0x03B}, // published
         // Published by https://github.com/idatum/labrfcat
         {MinkaRemoteGreen, 0x03, MinkaButtonLowerLight, 0xFC6},
         {MinkaRemoteGreen, 0x03, MinkaButtonUpperLight, 0xFCA},
