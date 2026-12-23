@@ -29,22 +29,30 @@ static bool minka_rooms_read_settings(
     FuriString* string,
     uint32_t version) {
     room->remote = MinkaRemoteRed;
+    size_t start = flipper_format_tell(file);
     // Strict, so that a missing line isn't taken from the next room
     flipper_format_set_strict_mode(file, true);
     bool ok = (version == 1 || minka_rooms_read_remote(file, string, &room->remote)) &&
               flipper_format_read_hex(file, "Address", &room->address, 1);
     flipper_format_set_strict_mode(file, false);
+    // Failing can read past the next room's name
+    if(!ok) flipper_format_seek(file, start, FlipperFormatOffsetFromStart);
     return ok;
 }
 
 // Skips rooms that can't be read. Returns false if there was anything that couldn't.
 static bool minka_rooms_read(MinkaRooms* rooms, FlipperFormat* file, FuriString* string) {
-    uint32_t version, selected;
+    uint32_t version;
     if(!flipper_format_read_header(file, string, &version)) return false;
     if(!furi_string_equal(string, ROOMS_FILETYPE) || version > ROOMS_VERSION) return false;
-    if(!flipper_format_read_uint32(file, "Selected", &selected, 1)) return false;
 
-    bool complete = true;
+    // The rooms can be read without this. Go back afterwards, because failing can read past them.
+    uint32_t selected;
+    size_t start = flipper_format_tell(file);
+    bool complete = flipper_format_read_uint32(file, "Selected", &selected, 1);
+    if(!complete) selected = 0;
+    flipper_format_seek(file, start, FlipperFormatOffsetFromStart);
+
     for(uint32_t i = 0; rooms->count < MINKA_ROOMS_MAX; i++) {
         MinkaRoom* room = &rooms->items[rooms->count];
         if(!flipper_format_read_string(file, "Name", string)) break;
