@@ -15,7 +15,7 @@ const MinkaRemoteInfo minka_remotes[MinkaRemoteCount] = {
             .name = "Red",
             .frequency = 303875000,
             .press_frames = 6, // real remotes send 5-9
-            .release_frames = 4, // real remotes send 2-4
+            .release_frames = 4, // real remotes send 1-4
         },
     [MinkaRemoteGreen] =
         {
@@ -96,8 +96,8 @@ bool minka_learner_feed(MinkaLearner* learner, uint16_t key, MinkaRemote* remote
     uint8_t heard_address;
     if(!minka_identify(key, &heard_remote, &heard_address)) return false;
 
-    // Red remotes send as few as two release frames, so the frames before them count too. Green
-    // ones need identical frames, because two red buttons pressed together can look like one.
+    // Red remotes send as few as one release frame, so the frames before it count too. Green ones
+    // need identical frames, because two red buttons pressed together can look like one.
     uint8_t frames = heard_remote == MinkaRemoteRed ? learner->same_red_address :
                                                       learner->same_key;
     if(frames < LEARN_FRAMES) return false;

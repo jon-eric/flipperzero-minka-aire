@@ -138,7 +138,7 @@ differently:
 | Fan medium    | `101111`            | `1011`            |
 | Fan high      | `011111`            | `0111`            |
 | Fan reverse   | `111011`            | `1110`            |
-| After release | `111111`, 2-4 times | Nothing           |
+| After release | `111111`, 1-4 times | Nothing           |
 | Short tap     | 5-9 frames          | 7 frames or more  |
 
 **Red LED:** the address is `0`, then the WC210's four switches in order, with `0` for on, then `1`.
